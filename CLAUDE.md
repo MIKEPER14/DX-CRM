@@ -25,7 +25,11 @@ resumido em PLAN.md. Interface e documentação em **Português de Portugal**; m
 - Endpoints públicos (`/api/v1/public/…`, tracking e formulários) identificam a chave com bypass e limitam logo o RLS
   à empresa dona; a API dos agentes (`/api/v1/agent/…`, token Bearer `dxa_…`) regista todas as ações em `agent_actions`
   e nunca dá acesso direto à base de dados. Ambos estão isentos de CSRF (sem cookies).
-- Conversões offline só em modo de teste até haver credenciais; nunca enviar eventos reais às plataformas.
+- Conversões: só são enviadas em modo de produção (ativado pelo administrador, com validação); eventos de teste e
+  demo nunca. Ligações às plataformas: OAuth por empresa (`services/oauth.py`, tokens cifrados), conectores só de
+  leitura em `services/connectors.py`; todo o HTTP passa por `services/platform_http.py`, e os testes usam
+  `set_transport(httpx.MockTransport)` — nenhum teste fala com as plataformas reais. Sem Windsor.ai.
+- Calendários: CRM → Google/Outlook sem convidados (`sendUpdates=none`), para nunca enviar convites.
 - Ficheiros carregados: `services/storage.py` (validação por conteúdo, `UPLOADS_DIR/<empresa>/<uuid>`).
 - `frontend/src`: React Router, TanStack Query, dnd-kit, Recharts, componentes em `components/ui`.
 

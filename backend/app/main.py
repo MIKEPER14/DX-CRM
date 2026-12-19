@@ -16,7 +16,9 @@ from .routers import (
     dashboard,
     data_io,
     documents,
+    integrations,
     leads,
+    marketing,
     opportunities,
     pipelines,
     proposals,
@@ -34,7 +36,7 @@ app = FastAPI(
     "pedidos de escrita exigem o cabeçalho `X-DX-CSRF: 1`. A receção de leads em `/api/v1/hooks/{id}` "
     "usa o token do webhook. A API de agentes (`/api/v1/agent/...`) usa `Authorization: Bearer dxa_...`. "
     "Os endpoints `/api/v1/public/...` servem o script de tracking e os formulários alojados.",
-    version="0.4.0",
+    version="0.5.0",
     docs_url="/docs",
     openapi_url="/openapi.json",
 )
@@ -79,10 +81,19 @@ for r in (
     conversions.router,
     proposals.router,
     documents.router,
+    integrations.router,
+    marketing.router,
     admin.router,
     system.router,
 ):
     app.include_router(r, prefix=API)
+
+
+@app.on_event("startup")
+def _start_scheduler() -> None:
+    from .services import scheduler
+
+    scheduler.start()
 
 
 @app.get("/")

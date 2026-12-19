@@ -40,9 +40,9 @@ Fase 4: `tracking_sites`, `tracking_touches`, `lead_forms`, `agent_keys`, `agent
 2. **Leads, contactos, empresas, campos personalizados e Kanban totalmente editável** — concluída (tipo de campo "Ficheiros" passa para a Fase 3 com Documentos; automações por coluna na Fase 8).
 3. **Dashboard comercial, indicadores, gráficos, filtros e relatórios** — concluída (tarefas, reuniões, calendário, relatórios PDF/Excel/CSV, objetivos, comparação, rentabilidade). Propostas, Documentos e campo "Ficheiros" passam para a Fase 4; envio agendado de relatórios para a Fase 8.
 4. **Webhooks, formulários, tracking, UTMs e integração com Rafael** — concluída (tracking com consentimento, formulários alojados, API do Rafael com permissões e pausa, conversões offline em modo de teste, Propostas, Documentos e campo "Ficheiros"). Sincronização de calendários passa para a Fase 5.
-5. Google Analytics, Google Ads, Meta Ads, Search Console, Google Business Profile (+ envio real das conversões offline e sincronização Google Calendar/Outlook).
+5. **Google Analytics, Google Ads, Meta Ads, Search Console, Google Business Profile** — concluída com ligações OAuth diretas às APIs oficiais por empresa (sem Windsor.ai), envio real das conversões atrás do modo de produção e sincronização Google Calendar/Outlook. Fica pendente de credenciais (ver docs/ligacoes-plataformas.md). Alertas de marketing passam para a Fase 8.
 6. WhatsApp, Messenger, Instagram, Email e caixa de entrada omnicanal.
-7. Infinity Response (após documentação oficial), newsletters (Brevo, Mailchimp, Klaviyo), Windsor.ai.
+7. Infinity Response (após documentação oficial), newsletters (Brevo, Mailchimp, Klaviyo).
 8. Automações e workflows visuais (React Flow), workers e filas persistentes.
 9. IA local (Ollama, RAG com Qdrant, ferramentas de consulta validadas) e Business Intelligence.
 10. Segurança (2FA, recuperação de palavra-passe, RGPD), otimização, testes E2E e preparação para produção (reverse proxy, HTTPS, Cloudflare Tunnel opcional).

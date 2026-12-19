@@ -45,6 +45,12 @@ cp .env.example .env
 docker compose up -d --build
 ```
 
+## Ligar Google, Meta e Microsoft (opcional)
+
+As integrações de marketing e calendários precisam de credenciais da aplicação no `.env` (`GOOGLE_*`, `META_*`,
+`MICROSOFT_*`). Passo a passo em [ligacoes-plataformas.md](ligacoes-plataformas.md). Sem elas, o CRM funciona
+normalmente e essas integrações ficam "Pendente".
+
 ## Endereços
 
 | Serviço | Endereço |

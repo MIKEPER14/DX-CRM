@@ -114,7 +114,7 @@ const axis = { stroke: "var(--muted)", fontSize: 11, tickLine: false, axisLine: 
 function NoMarketing() {
   return (
     <Empty title="Sem dados de marketing">
-      Ainda não existem dados de plataformas publicitárias para este período. Ficam disponíveis quando as integrações Google Ads e Meta Ads forem ligadas (Fase 5).
+      Ainda não existem dados de plataformas publicitárias para este período. Um administrador pode ligar o Google Ads e o Meta Ads em Integrações.
     </Empty>
   );
 }

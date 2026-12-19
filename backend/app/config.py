@@ -42,6 +42,29 @@ class Settings(BaseSettings):
     uploads_dir: str = "./data/uploads"
     max_upload_mb: int = 15
 
+    # ---- Fase 5: ligações diretas às plataformas (credenciais da APLICAÇÃO; cada cliente autoriza por OAuth).
+    # Google Cloud (OAuth "Aplicação Web"): GA4, Google Ads, Search Console, Business Profile e Calendar.
+    google_client_id: str = ""
+    google_client_secret: str = ""
+    # Google Ads: developer token da conta de administrador (MCC) e ID da MCC (10 dígitos, sem traços).
+    google_ads_developer_token: str = ""
+    google_ads_login_customer_id: str = ""
+    google_ads_api_version: str = "v26"
+    # Meta (app em developers.facebook.com): anúncios, páginas e Instagram.
+    meta_app_id: str = ""
+    meta_app_secret: str = ""
+    meta_graph_version: str = "v27.0"
+    # Microsoft Entra ID (Azure) para o Outlook: "common" aceita contas pessoais e empresariais.
+    microsoft_client_id: str = ""
+    microsoft_client_secret: str = ""
+    microsoft_tenant: str = "common"
+    # Sincronização automática (0 = desligada; a sincronização manual continua disponível).
+    sync_interval_minutes: int = 360
+    sync_days: int = 30
+    calendar_sync_interval_minutes: int = 5
+    conversions_send_interval_minutes: int = 10
+    scheduler_enabled: bool = True
+
 
 @lru_cache
 def get_settings() -> Settings:
