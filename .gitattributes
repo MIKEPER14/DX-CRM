@@ -1,0 +1,23 @@
+# Fins de linha consistentes, independentemente do core.autocrlf de cada máquina.
+# Scripts e ficheiros usados dentro dos contentores Linux têm de ficar com LF
+# (com CRLF o kernel procura "/bin/sh\r" e o contentor falha com "no such file or directory").
+* text=auto eol=lf
+
+*.sh         text eol=lf
+Dockerfile   text eol=lf
+*.conf       text eol=lf
+*.py         text eol=lf
+*.ini        text eol=lf
+*.yml        text eol=lf
+*.yaml       text eol=lf
+
+# Scripts do Windows mantêm CRLF
+*.ps1        text eol=crlf
+*.bat        text eol=crlf
+*.cmd        text eol=crlf
+
+# Binários
+*.png  binary
+*.jpg  binary
+*.ico  binary
+*.dump binary
