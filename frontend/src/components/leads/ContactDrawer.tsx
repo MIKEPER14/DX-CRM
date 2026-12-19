@@ -1,0 +1,347 @@
+import { useEffect, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Bot, Mail, Phone, Save } from "lucide-react";
+import { toast } from "sonner";
+import { Avatar, Badge, Button, Drawer, Empty, Field, Input, Select, Spinner, Tabs, Textarea } from "@/components/ui";
+import { api, ApiError } from "@/lib/api";
+import { CHANNEL_LABELS, LEAD_STATUS, SOURCE_LABELS, fmtDate, fmtDateTime, fmtEUR, label } from "@/lib/format";
+import { useFacets } from "@/lib/hooks";
+import type { Contact, HistoryItem, Lead, Opportunity } from "@/lib/types";
+import { useSession } from "@/state/session";
+
+interface Ficha {
+  contact: Contact;
+  leads: Lead[];
+  opportunities: (Opportunity & { stage_name: string })[];
+  history: HistoryItem[];
+}
+type TabKey = "geral" | "historico" | "oportunidades" | "origem" | "ia" | "consentimentos";
+
+const HISTORY_LABEL: Record<string, string> = {
+  stage_changed: "Mudança de fase",
+  created: "Oportunidade criada",
+  lead_received: "Nova entrada (lead)",
+  note: "Nota interna",
+  updated: "Oportunidade atualizada",
+  lead_updated: "Lead atualizada",
+  contact_updated: "Contacto atualizado",
+};
+
+function describe(h: HistoryItem) {
+  const d = h.data as Record<string, string | boolean | null>;
+  switch (h.type) {
+    case "stage_changed":
+      return `${d.from_stage ?? "—"} → ${d.to_stage}${d.lost_reason ? ` (motivo: ${d.lost_reason})` : ""}${d.reason ? ` · ${d.reason}` : ""}`;
+    case "lead_received":
+      return `${label(SOURCE_LABELS, d.source as string)} via ${label(CHANNEL_LABELS, d.channel as string)}${d.agent ? ` · agente ${d.agent}` : ""}${d.new_opportunity === false ? " · associada à oportunidade existente" : ""}`;
+    case "note":
+      return String(d.text ?? "");
+    case "created":
+      return `Fase inicial: ${d.stage ?? "—"}`;
+    case "updated":
+      return Object.keys(d).join(", ");
+    default:
+      return "";
+  }
+}
+
+function OpportunityEditor({ o, onSaved }: { o: Opportunity & { stage_name: string }; onSaved: () => void }) {
+  const { canWrite } = useSession();
+  const { data: facets } = useFacets();
+  const [f, setF] = useState({
+    title: o.title,
+    value: String(o.value),
+    owner_id: o.owner_id ?? "",
+    priority: o.priority,
+    lead_score: o.lead_score?.toString() ?? "",
+    next_action: o.next_action ?? "",
+    tags: o.tags.join(", "),
+  });
+  const [note, setNote] = useState("");
+  const qc = useQueryClient();
+  const save = useMutation({
+    mutationFn: () =>
+      api(`/opportunities/${o.id}`, {
+        method: "PATCH",
+        body: {
+          version: o.version,
+          title: f.title,
+          value: Number(f.value || 0),
+          ...(f.owner_id ? { owner_id: f.owner_id } : { clear_owner: true }),
+          priority: f.priority,
+          lead_score: f.lead_score === "" ? null : Number(f.lead_score),
+          next_action: f.next_action || null,
+          tags: f.tags.split(",").map((t) => t.trim()).filter(Boolean),
+        },
+      }),
+    onSuccess: () => {
+      toast.success("Oportunidade atualizada.");
+      qc.invalidateQueries({ queryKey: ["board"] });
+      onSaved();
+    },
+    onError: (e: ApiError) => {
+      toast.error(e.message);
+      if (e.status === 409) onSaved();
+    },
+  });
+  const addNote = useMutation({
+    mutationFn: () => api(`/opportunities/${o.id}/notes`, { method: "POST", body: { text: note } }),
+    onSuccess: () => {
+      setNote("");
+      toast.success("Nota adicionada.");
+      onSaved();
+    },
+    onError: (e: ApiError) => toast.error(e.message),
+  });
+  return (
+    <div className="space-y-3 rounded-xl border p-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <Badge>{o.stage_name}</Badge>
+        <Badge className={o.status === "won" ? "bg-green-100 text-green-700" : o.status === "lost" ? "bg-red-100 text-red-700" : ""}>
+          {o.status === "open" ? "Em aberto" : o.status === "won" ? "Ganho" : "Perdido"}
+        </Badge>
+        {o.lost_reason && <span className="text-xs text-muted">Motivo: {o.lost_reason}</span>}
+        <span className="ml-auto text-xs text-muted">Criada a {fmtDate(o.created_at)}</span>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="Título" className="sm:col-span-2"><Input value={f.title} disabled={!canWrite} onChange={(e) => setF({ ...f, title: e.target.value })} /></Field>
+        <Field label="Valor da oportunidade (€)"><Input type="number" min={0} value={f.value} disabled={!canWrite} onChange={(e) => setF({ ...f, value: e.target.value })} /></Field>
+        <Field label="Responsável">
+          <Select value={f.owner_id} disabled={!canWrite} onChange={(e) => setF({ ...f, owner_id: e.target.value })}>
+            <option value="">Sem responsável</option>
+            {facets?.owners.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
+          </Select>
+        </Field>
+        <Field label="Prioridade">
+          <Select value={f.priority} disabled={!canWrite} onChange={(e) => setF({ ...f, priority: e.target.value as Opportunity["priority"] })}>
+            <option value="baixa">Baixa</option>
+            <option value="media">Média</option>
+            <option value="alta">Alta</option>
+          </Select>
+        </Field>
+        <Field label="Lead Scoring (0-100)"><Input type="number" min={0} max={100} value={f.lead_score} disabled={!canWrite} onChange={(e) => setF({ ...f, lead_score: e.target.value })} /></Field>
+        <Field label="Próxima ação"><Input value={f.next_action} disabled={!canWrite} onChange={(e) => setF({ ...f, next_action: e.target.value })} /></Field>
+        <Field label="Tags (separadas por vírgulas)"><Input value={f.tags} disabled={!canWrite} onChange={(e) => setF({ ...f, tags: e.target.value })} /></Field>
+      </div>
+      {canWrite && (
+        <div className="flex justify-end">
+          <Button size="sm" loading={save.isPending} onClick={() => save.mutate()}><Save className="h-4 w-4" /> Guardar oportunidade</Button>
+        </div>
+      )}
+      {canWrite && (
+        <div className="flex gap-2 border-t pt-3">
+          <Textarea rows={2} placeholder="Adicionar nota interna…" value={note} onChange={(e) => setNote(e.target.value)} />
+          <Button size="sm" variant="outline" disabled={!note.trim()} loading={addNote.isPending} onClick={() => addNote.mutate()}>Adicionar</Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function ContactDrawer({ contactId, onClose }: { contactId: string | null; onClose: () => void }) {
+  const { canWrite } = useSession();
+  const qc = useQueryClient();
+  const [tab, setTab] = useState<TabKey>("geral");
+  const { data, isLoading, refetch } = useQuery({
+    queryKey: ["contact", contactId],
+    queryFn: () => api<Ficha>(`/contacts/${contactId}`),
+    enabled: !!contactId,
+  });
+  const [form, setForm] = useState<Partial<Contact>>({});
+  useEffect(() => {
+    if (data) setForm(data.contact);
+  }, [data]);
+  useEffect(() => setTab("geral"), [contactId]);
+
+  const save = useMutation({
+    mutationFn: () => {
+      const keys = ["first_name", "last_name", "email", "phone", "whatsapp", "company_name", "nif", "website", "location", "postal_code", "sector", "notes"] as const;
+      const body: Record<string, unknown> = {};
+      for (const k of keys) body[k] = (form[k] as string | null) || null;
+      body.first_name = form.first_name ?? "";
+      body.last_name = form.last_name ?? "";
+      body.tags = form.tags ?? [];
+      return api(`/contacts/${contactId}`, { method: "PATCH", body });
+    },
+    onSuccess: () => {
+      toast.success("Contacto guardado.");
+      refetch();
+      qc.invalidateQueries({ queryKey: ["leads"] });
+    },
+    onError: (e: ApiError) => toast.error(e.message),
+  });
+  const consent = useMutation({
+    mutationFn: (value: boolean) => api(`/contacts/${contactId}`, { method: "PATCH", body: { consent_marketing: value } }),
+    onSuccess: () => refetch(),
+  });
+
+  const c = data?.contact;
+  const firstLead = data?.leads[data.leads.length - 1];
+  const lastLead = data?.leads[0];
+  const qualification = data?.leads.find((l) => Object.keys(l.qualification).length)?.qualification;
+
+  const input = (k: keyof Contact, lbl: string, type = "text") => (
+    <Field label={lbl}>
+      <Input type={type} value={(form[k] as string) ?? ""} disabled={!canWrite} onChange={(e) => setForm({ ...form, [k]: e.target.value })} />
+    </Field>
+  );
+
+  return (
+    <Drawer open={!!contactId} onOpenChange={(o) => !o && onClose()} title="Ficha do contacto">
+      {isLoading || !data || !c ? (
+        <div className="flex flex-1 items-center justify-center"><Spinner /></div>
+      ) : (
+        <>
+          <div className="border-b px-5 pb-0 pt-5">
+            <div className="flex items-center gap-3 pr-8">
+              <Avatar name={c.full_name} className="h-12 w-12 text-base" />
+              <div className="min-w-0">
+                <h2 className="truncate text-lg font-semibold">{c.full_name}</h2>
+                <div className="flex flex-wrap gap-x-3 text-sm text-muted">
+                  {c.company_name && <span>{c.company_name}</span>}
+                  {c.email && <a href={`mailto:${c.email}`} className="flex items-center gap-1 hover:text-brand"><Mail className="h-3.5 w-3.5" />{c.email}</a>}
+                  {c.phone && <a href={`tel:${c.phone}`} className="flex items-center gap-1 hover:text-brand"><Phone className="h-3.5 w-3.5" />{c.phone}</a>}
+                </div>
+              </div>
+              {c.is_demo && <Badge className="ml-auto bg-brand/15 text-brand-600">DEMO</Badge>}
+            </div>
+            <div className="mt-4">
+              <Tabs<TabKey>
+                value={tab}
+                onChange={setTab}
+                tabs={[
+                  { key: "geral", label: "Informação Geral" },
+                  { key: "oportunidades", label: "Oportunidades", count: data.opportunities.length },
+                  { key: "historico", label: "Histórico", count: data.history.length },
+                  { key: "origem", label: "Origem e Atribuição", count: data.leads.length },
+                  { key: "ia", label: "Inteligência Artificial" },
+                  { key: "consentimentos", label: "Consentimentos" },
+                ]}
+              />
+            </div>
+          </div>
+          <div className="flex-1 overflow-y-auto p-5">
+            {tab === "geral" && (
+              <div className="space-y-4">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {input("first_name", "Nome")}
+                  {input("last_name", "Apelido")}
+                  {input("email", "Email", "email")}
+                  {input("phone", "Telefone")}
+                  {input("whatsapp", "WhatsApp")}
+                  {input("company_name", "Empresa")}
+                  {input("nif", "NIF")}
+                  {input("website", "Website")}
+                  {input("location", "Localização")}
+                  {input("postal_code", "Código postal")}
+                  {input("sector", "Setor de atividade")}
+                  <Field label="Tags (separadas por vírgulas)">
+                    <Input value={(form.tags ?? []).join(", ")} disabled={!canWrite} onChange={(e) => setForm({ ...form, tags: e.target.value.split(",").map((t) => t.trim()).filter(Boolean) })} />
+                  </Field>
+                </div>
+                <Field label="Notas internas"><Textarea rows={4} value={form.notes ?? ""} disabled={!canWrite} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></Field>
+                <div className="text-xs text-muted">Data de entrada: {fmtDateTime(c.created_at)} · Primeira origem: {label(SOURCE_LABELS, c.first_source)} · Última origem: {label(SOURCE_LABELS, c.last_source)}</div>
+                {canWrite && <div className="flex justify-end"><Button loading={save.isPending} onClick={() => save.mutate()}><Save className="h-4 w-4" /> Guardar contacto</Button></div>}
+              </div>
+            )}
+            {tab === "oportunidades" && (
+              <div className="space-y-3">
+                {data.opportunities.length === 0 && <Empty title="Sem oportunidades" />}
+                {data.opportunities.map((o) => <OpportunityEditor key={`${o.id}-${o.version}`} o={o} onSaved={() => refetch()} />)}
+              </div>
+            )}
+            {tab === "historico" && (
+              <ol className="relative space-y-4 border-l pl-5">
+                {data.history.map((h) => (
+                  <li key={h.id}>
+                    <span className="absolute -left-[5px] mt-1.5 h-2.5 w-2.5 rounded-full bg-brand" />
+                    <div className="text-sm font-medium">{HISTORY_LABEL[h.type] ?? h.type}</div>
+                    <div className="text-sm text-muted">{describe(h)}</div>
+                    <div className="text-xs text-muted">{fmtDateTime(h.created_at)}{h.user_name ? ` · ${h.user_name}` : ""}</div>
+                  </li>
+                ))}
+                {data.history.length === 0 && <Empty title="Sem histórico" />}
+              </ol>
+            )}
+            {tab === "origem" && (
+              <div className="space-y-4">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="rounded-xl border p-3">
+                    <div className="text-xs text-muted">Primeira origem</div>
+                    <div className="font-medium">{label(SOURCE_LABELS, firstLead?.source)}</div>
+                    <div className="text-xs text-muted">{fmtDateTime(firstLead?.received_at)}</div>
+                  </div>
+                  <div className="rounded-xl border p-3">
+                    <div className="text-xs text-muted">Última origem</div>
+                    <div className="font-medium">{label(SOURCE_LABELS, lastLead?.source)}</div>
+                    <div className="text-xs text-muted">{fmtDateTime(lastLead?.received_at)}</div>
+                  </div>
+                </div>
+                {data.leads.map((l) => (
+                  <div key={l.id} className="rounded-xl border p-3 text-sm">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge className={LEAD_STATUS[l.status]?.cls}>{LEAD_STATUS[l.status]?.label}</Badge>
+                      <b>{label(SOURCE_LABELS, l.source)}</b>
+                      <span className="text-muted">via {label(CHANNEL_LABELS, l.channel)}</span>
+                      {l.agent && <Badge><Bot className="h-3 w-3" /> {l.agent}</Badge>}
+                      <span className="ml-auto text-xs text-muted">{fmtDateTime(l.received_at)}</span>
+                    </div>
+                    {l.campaign && <div className="mt-1 text-muted">Campanha: {l.campaign}</div>}
+                    {l.form_name && <div className="text-muted">Formulário: {l.form_name}</div>}
+                    {l.message && <div className="mt-1 rounded-lg surface-2 p-2">{l.message}</div>}
+                    {Object.keys(l.attribution).length > 0 && (
+                      <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs">
+                        {Object.entries(l.attribution).map(([k, v]) => (
+                          <div key={k} className="contents"><dt className="text-muted">{k}</dt><dd className="truncate">{v}</dd></div>
+                        ))}
+                      </dl>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+            {tab === "ia" && (
+              qualification ? (
+                <dl className="grid gap-2 sm:grid-cols-2">
+                  {Object.entries(qualification).filter(([k]) => k !== "conversation_history").map(([k, v]) => (
+                    <div key={k} className="rounded-xl border p-3">
+                      <dt className="text-xs text-muted">{k}</dt>
+                      <dd className="text-sm">{typeof v === "boolean" ? (v ? "Sim" : "Não") : Array.isArray(v) ? v.join(", ") : String(v)}</dd>
+                    </div>
+                  ))}
+                </dl>
+              ) : (
+                <Empty title="Sem qualificação por IA" icon={<Bot className="h-8 w-8" />}>
+                  Quando o Rafael ou outro agente qualificar este contacto, os dados aparecem aqui.
+                </Empty>
+              )
+            )}
+            {tab === "consentimentos" && (
+              <div className="space-y-3">
+                <div className="rounded-xl border p-4">
+                  <div className="text-sm font-medium">Consentimento de marketing</div>
+                  <div className="mt-1 text-sm text-muted">
+                    Estado: <b>{c.consent_marketing === null ? "Não registado" : c.consent_marketing ? "Concedido" : "Recusado"}</b>
+                    {c.consent_at && ` · registado a ${fmtDateTime(c.consent_at)}`}
+                  </div>
+                  {canWrite && (
+                    <div className="mt-3 flex gap-2">
+                      <Button size="sm" variant="outline" onClick={() => consent.mutate(true)} disabled={c.consent_marketing === true}>Registar concedido</Button>
+                      <Button size="sm" variant="outline" onClick={() => consent.mutate(false)} disabled={c.consent_marketing === false}>Registar recusa / retirada</Button>
+                    </div>
+                  )}
+                </div>
+                <p className="text-xs text-muted">Exportação e eliminação de dados pessoais (RGPD) estão planeadas para a Fase 10.</p>
+              </div>
+            )}
+          </div>
+        </>
+      )}
+      {data && data.opportunities.length > 0 && tab !== "oportunidades" && (
+        <div className="border-t px-5 py-3 text-sm text-muted">
+          {data.opportunities.length} oportunidade(s) · valor total {fmtEUR(data.opportunities.reduce((a, o) => a + o.value, 0))}
+        </div>
+      )}
+    </Drawer>
+  );
+}

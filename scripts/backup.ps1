@@ -1,0 +1,16 @@
+# Cópia de segurança da base de dados para .\backups (mantém as últimas 14).
+# Agendar no Agendador de Tarefas do Windows para execução diária.
+$ErrorActionPreference = "Stop"
+Set-Location (Split-Path -Parent $PSScriptRoot)
+$vars = @{}
+Get-Content .env | Where-Object { $_ -match '^\s*[^#].*=' } | ForEach-Object { $k, $v = $_ -split '=', 2; $vars[$k.Trim()] = $v.Trim() }
+$user = if ($vars["POSTGRES_USER"]) { $vars["POSTGRES_USER"] } else { "dxadmin" }
+$db = if ($vars["POSTGRES_DB"]) { $vars["POSTGRES_DB"] } else { "dxcrm" }
+New-Item -ItemType Directory -Force -Path backups | Out-Null
+$file = "backups\dxcrm-$(Get-Date -Format yyyyMMdd-HHmmss).dump"
+# Copiar dentro do contentor e depois para o anfitrião evita corromper o ficheiro binário no PowerShell.
+docker compose exec -T postgres pg_dump -U $user -d $db -Fc -f /tmp/backup.dump
+docker compose cp postgres:/tmp/backup.dump $file
+docker compose exec -T postgres rm /tmp/backup.dump
+Get-ChildItem backups\dxcrm-*.dump | Sort-Object LastWriteTime -Descending | Select-Object -Skip 14 | Remove-Item
+Write-Host "Cópia criada: $file" -ForegroundColor Green
