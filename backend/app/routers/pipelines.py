@@ -7,8 +7,9 @@ from sqlalchemy import func, select, update
 
 from ..audit import audit
 from ..deps import Ctx, admin, get_ctx
-from ..models import Milestone, Opportunity, OppStatus, Pipeline, Stage, StageKind
+from ..models import Milestone, Opportunity, OppStatus, Pipeline, Stage, StageKind, User
 from ..serializers import pipeline_out, stage_out
+from ..services.access import ensure_pipeline_access, filter_pipelines
 from ..services.pipelines import REQUIRABLE_FIELDS, create_pipeline
 
 router = APIRouter(prefix="/pipelines", tags=["Funis comerciais"])
@@ -24,6 +25,9 @@ class PipelineIn(BaseModel):
 class PipelineUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=120)
     card_fields: list[str] | None = None
+    allowed_user_ids: list[uuid.UUID] | None = Field(
+        default=None, description="Utilizadores com acesso ao funil; lista vazia = toda a equipa"
+    )
 
 
 class StageIn(BaseModel):
@@ -35,6 +39,7 @@ class StageIn(BaseModel):
     max_days: int | None = Field(default=None, ge=1, le=3650)
     required_fields: list[str] = []
     loss_reasons: list[str] = []
+    default_owner_id: uuid.UUID | None = None
     position: int | None = None
 
 
@@ -49,6 +54,8 @@ class StageUpdate(BaseModel):
     clear_max_days: bool = False
     required_fields: list[str] | None = None
     loss_reasons: list[str] | None = None
+    default_owner_id: uuid.UUID | None = None
+    clear_default_owner: bool = False
 
 
 class ReorderIn(BaseModel):
@@ -60,10 +67,15 @@ class ArchiveStageIn(BaseModel):
 
 
 def _get_pipeline(ctx: Ctx, pid: uuid.UUID) -> Pipeline:
-    p = ctx.db.get(Pipeline, pid)
-    if not p:
-        raise HTTPException(404, "Funil não encontrado.")
-    return p
+    return ensure_pipeline_access(ctx, ctx.db.get(Pipeline, pid))
+
+
+def _validate_users(ctx: Ctx, tenant_id: uuid.UUID, ids: list[uuid.UUID]) -> list[str]:
+    for uid in ids:
+        u = ctx.db.get(User, uid)
+        if not u or not u.is_active or u.tenant_id != tenant_id:
+            raise HTTPException(422, "Utilizador inválido para esta empresa.")
+    return [str(i) for i in dict.fromkeys(ids)]
 
 
 def _get_stage(ctx: Ctx, sid: uuid.UUID) -> Stage:
@@ -92,6 +104,7 @@ def list_pipelines(include_archived: bool = False, ctx: Ctx = Depends(get_ctx)):
         q = q.where(Pipeline.tenant_id == ctx.active_tenant_id)
     if not include_archived:
         q = q.where(Pipeline.archived.is_(False))
+    q = filter_pipelines(ctx, q)
     return [pipeline_out(p) for p in ctx.db.scalars(q).all()]
 
 
@@ -125,8 +138,10 @@ def update_pipeline(pid: uuid.UUID, body: PipelineUpdate, ctx: Ctx = Depends(adm
         p.name = body.name
     if body.card_fields is not None:
         p.card_fields = body.card_fields
+    if body.allowed_user_ids is not None:
+        p.allowed_user_ids = _validate_users(ctx, p.tenant_id, body.allowed_user_ids)
     audit(ctx.db, "pipeline_updated", user_id=ctx.user.id, tenant_id=p.tenant_id, entity="pipeline", entity_id=p.id,
-          data=body.model_dump(exclude_none=True))
+          data=body.model_dump(exclude_none=True, mode="json"))
     return pipeline_out(p)
 
 
@@ -150,8 +165,10 @@ def duplicate(pid: uuid.UUID, ctx: Ctx = Depends(admin)):
     ]
     p = create_pipeline(ctx.db, src.tenant_id, f"{src.name} (cópia)", stages=stages)
     p.card_fields = list(src.card_fields or [])
+    p.allowed_user_ids = list(src.allowed_user_ids or [])
     for s_src, s_new in zip([s for s in src.stages if not s.archived], p.stages, strict=False):
         s_new.loss_reasons = list(s_src.loss_reasons or [])
+        s_new.default_owner_id = s_src.default_owner_id
     return pipeline_out(p)
 
 
@@ -208,6 +225,8 @@ def create_stage(pid: uuid.UUID, body: StageIn, ctx: Ctx = Depends(admin)):
         max_days=body.max_days,
         required_fields=_validate_required(body.required_fields),
         loss_reasons=body.loss_reasons,
+        default_owner_id=uuid.UUID(_validate_users(ctx, p.tenant_id, [body.default_owner_id])[0])
+        if body.default_owner_id else None,
         position=pos,
     )
     ctx.db.add(s)
@@ -235,8 +254,14 @@ def update_stage(pid: uuid.UUID, sid: uuid.UUID, body: StageUpdate, ctx: Ctx = D
         s.max_days = None
     if body.required_fields is not None:
         s.required_fields = _validate_required(body.required_fields)
+    if body.default_owner_id is not None:
+        _validate_users(ctx, s.tenant_id, [body.default_owner_id])
+        s.default_owner_id = body.default_owner_id
+    if body.clear_default_owner:
+        s.default_owner_id = None
     audit(ctx.db, "stage_updated", user_id=ctx.user.id, tenant_id=s.tenant_id, entity="stage", entity_id=s.id,
-          data={k: (v.value if hasattr(v, "value") else v) for k, v in data.items()})
+          data={k: (v.value if hasattr(v, "value") else str(v) if isinstance(v, uuid.UUID) else v)
+                for k, v in data.items()})
     return stage_out(s)
 
 
@@ -267,6 +292,7 @@ def duplicate_stage(pid: uuid.UUID, sid: uuid.UUID, ctx: Ctx = Depends(admin)):
         max_days=s.max_days,
         required_fields=s.required_fields or [],
         loss_reasons=s.loss_reasons or [],
+        default_owner_id=s.default_owner_id,
         position=s.position + 1,
     )
     return create_stage(pid, body, ctx)

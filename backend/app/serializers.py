@@ -27,6 +27,7 @@ def stage_out(s: Stage) -> dict:
         "max_days": s.max_days,
         "required_fields": s.required_fields or [],
         "loss_reasons": s.loss_reasons or [],
+        "default_owner_id": str(s.default_owner_id) if s.default_owner_id else None,
         "archived": s.archived,
     }
 
@@ -39,6 +40,7 @@ def pipeline_out(p: Pipeline, include_stages: bool = True) -> dict:
         "is_default": p.is_default,
         "archived": p.archived,
         "card_fields": p.card_fields or [],
+        "allowed_user_ids": p.allowed_user_ids or [],
         "is_demo": p.is_demo,
     }
     if include_stages:
@@ -56,6 +58,7 @@ def contact_out(c: Contact) -> dict:
         "email": c.email,
         "phone": c.phone,
         "whatsapp": c.whatsapp,
+        "company_id": str(c.company_id) if c.company_id else None,
         "company_name": c.company_name,
         "nif": c.nif,
         "website": c.website,
@@ -64,6 +67,7 @@ def contact_out(c: Contact) -> dict:
         "sector": c.sector,
         "tags": c.tags or [],
         "notes": c.notes,
+        "custom": c.custom or {},
         "consent_marketing": c.consent_marketing,
         "consent_at": _iso(c.consent_at),
         "first_source": c.first_source,
@@ -87,6 +91,7 @@ def opportunity_out(o: Opportunity, owners: dict | None = None, stage: Stage | N
         "title": o.title,
         "contact_id": str(o.contact_id),
         "contact_name": c.full_name if c else None,
+        "company_id": str(c.company_id) if c and c.company_id else None,
         "company_name": c.company_name if c else None,
         "email": c.email if c else None,
         "phone": c.phone if c else None,
@@ -114,6 +119,7 @@ def opportunity_out(o: Opportunity, owners: dict | None = None, stage: Stage | N
         "closed_at": _iso(o.closed_at),
         "overdue": overdue,
         "attribution": o.attribution or {},
+        "custom": o.custom or {},
         "ai_qualification": o.ai_qualification or {},
         "version": o.version,
         "is_demo": o.is_demo,

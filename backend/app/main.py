@@ -2,7 +2,19 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from .config import get_settings
-from .routers import admin, auth, dashboard, leads, opportunities, pipelines, system, webhooks
+from .routers import (
+    admin,
+    auth,
+    companies,
+    custom_fields,
+    dashboard,
+    data_io,
+    leads,
+    opportunities,
+    pipelines,
+    system,
+    webhooks,
+)
 
 API = "/api/v1"
 UNSAFE = {"POST", "PUT", "PATCH", "DELETE"}
@@ -38,6 +50,9 @@ for r in (
     pipelines.router,
     opportunities.router,
     leads.router,
+    companies.router,
+    custom_fields.router,
+    data_io.router,
     webhooks.router,
     webhooks.public,
     dashboard.router,

@@ -14,7 +14,7 @@ from .. import ratelimit
 from ..audit import audit
 from ..config import get_settings
 from ..db import set_rls
-from ..deps import Ctx, admin, get_ctx, get_db
+from ..deps import Ctx, admin, get_db
 from ..models import Pipeline, Stage, User, Webhook, WebhookEvent
 from ..security import decrypt, encrypt, random_token
 from ..services.ingest import IngestError, idempotency_key, ingest_lead, normalize

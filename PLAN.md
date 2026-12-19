@@ -25,10 +25,13 @@ leads, comunicações, vendas, resultados de marketing digital e agentes de IA, 
 `tenants`, `users`, `user_tenant_access`, `contacts`, `leads`, `opportunities`, `pipelines`, `stages`, `activities`,
 `webhooks`, `webhook_events`, `marketing_metrics`, `dashboards`, `audit_log`.
 
+Fase 2: `companies` (contas B2B, `contacts.company_id`), `custom_fields` (definições; valores em `custom` JSONB nos
+contactos, empresas e oportunidades), `pipelines.allowed_user_ids`, `stages.default_owner_id`.
+
 ## Fases
 1. **Arquitetura, Docker, base de dados, autenticação, multiempresa, identidade visual e navegação** — concluída.
-2. Leads, contactos, empresas, campos personalizados e Kanban totalmente editável — Kanban e leads concluídos; faltam empresas (B2B), campos personalizados, importação CSV/Excel.
-3. Dashboard comercial, indicadores, gráficos, filtros e relatórios — dashboard concluído; faltam relatórios, exportações, calendário, tarefas.
+2. **Leads, contactos, empresas, campos personalizados e Kanban totalmente editável** — concluída (tipo de campo "Ficheiros" passa para a Fase 3 com Documentos; automações por coluna na Fase 8).
+3. Dashboard comercial, indicadores, gráficos, filtros e relatórios — dashboard concluído; exportação CSV/Excel de listas concluída; faltam relatórios, calendário, tarefas.
 4. Webhooks, formulários, tracking, UTMs e integração com Rafael — webhooks e receção do Rafael concluídos; faltam script de tracking, ações do Rafael sobre o CRM, Google Ads Offline Conversions e Meta CAPI (modo de teste).
 5. Google Analytics, Google Ads, Meta Ads, Search Console, Google Business Profile.
 6. WhatsApp, Messenger, Instagram, Email e caixa de entrada omnicanal.

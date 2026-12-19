@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router";
-import { Archive, Columns3, Copy, LayoutList, ListOrdered, MoreHorizontal, Pencil, Plus, SlidersHorizontal, Star } from "lucide-react";
+import { Archive, CalendarDays, Columns3, Copy, LayoutList, ListOrdered, MoreHorizontal, Pencil, Plus, Shield, SlidersHorizontal, Star, Table2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button, Dialog, Field, Input, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger, PageHeader, Select, Spinner } from "@/components/ui";
 import { RequireTenant } from "@/components/RequireTenant";
@@ -10,6 +10,10 @@ import { ArchiveStageDialog, CardFieldsDialog, ReorderStagesDialog, StageDialog,
 import { ContactDrawer } from "@/components/leads/ContactDrawer";
 import { NewLeadDialog } from "@/components/leads/NewLeadDialog";
 import { OpportunityTable } from "@/components/kanban/OpportunityTable";
+import { OpportunityGrid } from "@/components/kanban/OpportunityGrid";
+import { OpportunityCalendar } from "@/components/kanban/OpportunityCalendar";
+import { PipelinePermissionsDialog } from "@/components/kanban/PipelinePermissionsDialog";
+import { ExportMenu } from "@/components/io/ExportMenu";
 import { api, ApiError } from "@/lib/api";
 import { SOURCE_LABELS, fmtEUR, label } from "@/lib/format";
 import { useFacets, useLeadFacets, usePipelines } from "@/lib/hooks";
@@ -24,7 +28,8 @@ function PipelineInner() {
   const { data: facets } = useFacets();
   const { data: leadFacets } = useLeadFacets();
   const pipelineId = params.get("funil") ?? pipelines?.find((p) => p.is_default)?.id ?? pipelines?.[0]?.id;
-  const view = (params.get("vista") as "kanban" | "lista") ?? "kanban";
+  type View = "kanban" | "lista" | "tabela" | "calendario";
+  const view = (params.get("vista") as View) ?? "kanban";
   const [filters, setFilters] = useState({ search: "", owner_id: "", priority: "", source: "", tag: "" });
   const [debounced, setDebounced] = useState(filters);
   useEffect(() => {
@@ -45,6 +50,7 @@ function PipelineInner() {
   const [archive, setArchive] = useState<{ stage: Stage; count: number } | null>(null);
   const [reorder, setReorder] = useState(false);
   const [cardFields, setCardFields] = useState(false);
+  const [permissions, setPermissions] = useState(false);
   const [newLead, setNewLead] = useState<{ open: boolean; stageId?: string }>({ open: false });
   const [pipeDialog, setPipeDialog] = useState<{ mode: "create" | "rename"; name: string } | null>(null);
 
@@ -77,13 +83,14 @@ function PipelineInner() {
     loss_reasons: f.loss_reasons.split("\n").map((x) => x.trim()).filter(Boolean),
     ...(f.milestone ? { milestone: f.milestone } : { clear_milestone: true }),
     ...(f.max_days ? { max_days: Number(f.max_days) } : { clear_max_days: true }),
+    ...(f.default_owner_id ? { default_owner_id: f.default_owner_id } : { clear_default_owner: true }),
   });
 
   const saveStage = useMutation({
     mutationFn: (f: StageForm) => {
       const body = stageBody(f);
       if (stageDialog.stage) return api(`/pipelines/${pipelineId}/stages/${stageDialog.stage.id}`, { method: "PATCH", body });
-      const { clear_milestone: _a, clear_max_days: _b, ...create } = body as Record<string, unknown>;
+      const { clear_milestone: _a, clear_max_days: _b, clear_default_owner: _c, ...create } = body as Record<string, unknown>;
       return api(`/pipelines/${pipelineId}/stages`, { method: "POST", body: create });
     },
     onSuccess: () => {
@@ -110,7 +117,8 @@ function PipelineInner() {
     onError: err,
   });
   const pipelineAction = useMutation({
-    mutationFn: async (a: { kind: "create" | "rename" | "duplicate" | "archive" | "default" | "fields"; name?: string; fields?: string[] }) => {
+    mutationFn: async (a: { kind: "create" | "rename" | "duplicate" | "archive" | "default" | "fields" | "permissions"; name?: string; fields?: string[] }) => {
+      if (a.kind === "permissions") return api(`/pipelines/${pipelineId}`, { method: "PATCH", body: { allowed_user_ids: a.fields } });
       if (a.kind === "create") return api<{ id: string }>("/pipelines", { method: "POST", body: { name: a.name } });
       if (a.kind === "rename") return api(`/pipelines/${pipelineId}`, { method: "PATCH", body: { name: a.name } });
       if (a.kind === "fields") return api(`/pipelines/${pipelineId}`, { method: "PATCH", body: { card_fields: a.fields } });
@@ -119,10 +127,11 @@ function PipelineInner() {
       return api(`/pipelines/${pipelineId}/archive`, { method: "POST" });
     },
     onSuccess: (r, a) => {
-      const msg = { create: "Funil criado.", rename: "Funil renomeado.", duplicate: "Funil duplicado.", archive: "Funil arquivado.", default: "Funil definido como principal.", fields: "Campos dos cartões atualizados." }[a.kind];
+      const msg = { create: "Funil criado.", rename: "Funil renomeado.", duplicate: "Funil duplicado.", archive: "Funil arquivado.", default: "Funil definido como principal.", fields: "Campos dos cartões atualizados.", permissions: "Permissões do funil guardadas." }[a.kind];
       toast.success(msg);
       setPipeDialog(null);
       setCardFields(false);
+      setPermissions(false);
       const newId = (r as { id?: string } | undefined)?.id;
       if ((a.kind === "create" || a.kind === "duplicate") && newId) setParams({ funil: newId });
       if (a.kind === "archive") setParams({});
@@ -170,14 +179,20 @@ function PipelineInner() {
                 <option key={p.id} value={p.id}>{p.name}{p.is_default ? " (principal)" : ""}</option>
               ))}
             </Select>
-            <div className="flex rounded-lg border p-0.5">
-              <button onClick={() => setParams({ funil: pipelineId!, vista: "kanban" })} className={`flex items-center gap-1 rounded-md px-2.5 py-1.5 text-sm ${view === "kanban" ? "bg-brand text-white" : "text-muted"}`}>
-                <Columns3 className="h-4 w-4" /> Kanban
-              </button>
-              <button onClick={() => setParams({ funil: pipelineId!, vista: "lista" })} className={`flex items-center gap-1 rounded-md px-2.5 py-1.5 text-sm ${view === "lista" ? "bg-brand text-white" : "text-muted"}`}>
-                <LayoutList className="h-4 w-4" /> Lista
-              </button>
+            <div className="flex rounded-lg border p-0.5" role="tablist" aria-label="Vista">
+              {([
+                ["kanban", "Kanban", Columns3],
+                ["lista", "Lista", LayoutList],
+                ["tabela", "Tabela", Table2],
+                ["calendario", "Calendário", CalendarDays],
+              ] as const).map(([v, lbl, Icon]) => (
+                <button key={v} role="tab" aria-selected={view === v} onClick={() => setParams({ funil: pipelineId!, vista: v })}
+                  className={`flex items-center gap-1 rounded-md px-2.5 py-1.5 text-sm ${view === v ? "bg-brand text-white" : "text-muted"}`}>
+                  <Icon className="h-4 w-4" /> <span className="hidden xl:inline">{lbl}</span>
+                </button>
+              ))}
             </div>
+            {canWrite && <ExportMenu path="/export/opportunities" query={{ pipeline_id: pipelineId }} />}
             {canWrite && <Button onClick={() => setNewLead({ open: true })}><Plus className="h-4 w-4" /> Nova lead</Button>}
             {isAdmin && (
               <Menu>
@@ -188,6 +203,7 @@ function PipelineInner() {
                   <MenuItem onSelect={() => setStageDialog({ open: true, stage: null })}><Plus className="h-4 w-4" /> Nova coluna</MenuItem>
                   <MenuItem onSelect={() => setReorder(true)}><ListOrdered className="h-4 w-4" /> Organizar colunas</MenuItem>
                   <MenuItem onSelect={() => setCardFields(true)}><SlidersHorizontal className="h-4 w-4" /> Campos dos cartões</MenuItem>
+                  <MenuItem onSelect={() => setPermissions(true)}><Shield className="h-4 w-4" /> Permissões do funil</MenuItem>
                   <MenuSeparator />
                   <MenuItem onSelect={() => setPipeDialog({ mode: "create", name: "" })}><Plus className="h-4 w-4" /> Novo funil</MenuItem>
                   <MenuItem onSelect={() => setPipeDialog({ mode: "rename", name: current?.name ?? "" })}><Pencil className="h-4 w-4" /> Renomear funil</MenuItem>
@@ -246,6 +262,10 @@ function PipelineInner() {
             onShiftStage={shift}
             onAddLead={(s) => setNewLead({ open: true, stageId: s.id })}
           />
+        ) : view === "tabela" ? (
+          <OpportunityGrid board={board} onOpen={(o) => setDrawer(o.contact_id)} />
+        ) : view === "calendario" ? (
+          <OpportunityCalendar board={board} onOpen={(o) => setDrawer(o.contact_id)} />
         ) : (
           <OpportunityTable board={board} onOpen={(o) => setDrawer(o.contact_id)} canWrite={canWrite} />
         )}
@@ -255,7 +275,8 @@ function PipelineInner() {
       <StageDialog open={stageDialog.open} stage={stageDialog.stage} onOpenChange={(o) => setStageDialog({ open: o, stage: o ? stageDialog.stage : null })} onSubmit={(f) => saveStage.mutate(f)} busy={saveStage.isPending} />
       <ArchiveStageDialog open={!!archive} onOpenChange={(o) => !o && setArchive(null)} stage={archive?.stage ?? null} stages={stages} count={archive?.count ?? 0} busy={archiveStage.isPending} onConfirm={(to) => archive && archiveStage.mutate({ stage: archive.stage, to })} />
       <ReorderStagesDialog open={reorder} onOpenChange={setReorder} stages={stages} busy={reorderStages.isPending} onSave={(ids) => reorderStages.mutate(ids)} />
-      <CardFieldsDialog open={cardFields} onOpenChange={setCardFields} value={board?.pipeline.card_fields ?? []} busy={pipelineAction.isPending} onSave={(fields) => pipelineAction.mutate({ kind: "fields", fields })} />
+      <CardFieldsDialog open={cardFields} onOpenChange={setCardFields} pipelineId={pipelineId} value={board?.pipeline.card_fields ?? []} busy={pipelineAction.isPending} onSave={(fields) => pipelineAction.mutate({ kind: "fields", fields })} />
+      <PipelinePermissionsDialog open={permissions} onOpenChange={setPermissions} pipeline={current} busy={pipelineAction.isPending} onSave={(ids) => pipelineAction.mutate({ kind: "permissions", fields: ids })} />
       <NewLeadDialog open={newLead.open} onOpenChange={(o) => setNewLead({ open: o })} pipelineId={pipelineId} stageId={newLead.stageId} />
       <Dialog
         open={!!pipeDialog}

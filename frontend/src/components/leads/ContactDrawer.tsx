@@ -1,21 +1,44 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bot, Mail, Phone, Save } from "lucide-react";
+import { Bot, CalendarClock, CheckSquare, FileText, Files, Mail, MessagesSquare, Phone, Save, Trophy } from "lucide-react";
 import { toast } from "sonner";
 import { Avatar, Badge, Button, Drawer, Empty, Field, Input, Select, Spinner, Tabs, Textarea } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 import { CHANNEL_LABELS, LEAD_STATUS, SOURCE_LABELS, fmtDate, fmtDateTime, fmtEUR, label } from "@/lib/format";
-import { useFacets } from "@/lib/hooks";
-import type { Contact, HistoryItem, Lead, Opportunity } from "@/lib/types";
+import { useCustomFields, useFacets } from "@/lib/hooks";
+import type { Company, Contact, CustomField, CustomValues, HistoryItem, Lead, Opportunity, Paged } from "@/lib/types";
+import { CustomFieldsForm, editableValues, fieldErrors } from "@/components/custom/CustomFieldsForm";
 import { useSession } from "@/state/session";
 
 interface Ficha {
   contact: Contact;
+  fields: CustomField[];
   leads: Lead[];
   opportunities: (Opportunity & { stage_name: string })[];
   history: HistoryItem[];
 }
-type TabKey = "geral" | "historico" | "oportunidades" | "origem" | "ia" | "consentimentos";
+type TabKey =
+  | "geral"
+  | "historico"
+  | "conversas"
+  | "oportunidades"
+  | "tarefas"
+  | "reunioes"
+  | "documentos"
+  | "propostas"
+  | "vendas"
+  | "ia"
+  | "origem"
+  | "consentimentos";
+
+/** Separadores cujos módulos chegam em fases seguintes: mensagem informativa, sem botões. */
+const PLANNED_TABS: Partial<Record<TabKey, { title: string; phase: number; icon: React.ReactNode }>> = {
+  conversas: { title: "Conversas (WhatsApp, Email, Messenger, Instagram)", phase: 6, icon: <MessagesSquare className="h-8 w-8" /> },
+  tarefas: { title: "Tarefas", phase: 3, icon: <CheckSquare className="h-8 w-8" /> },
+  reunioes: { title: "Reuniões", phase: 3, icon: <CalendarClock className="h-8 w-8" /> },
+  documentos: { title: "Documentos", phase: 3, icon: <Files className="h-8 w-8" /> },
+  propostas: { title: "Propostas", phase: 3, icon: <FileText className="h-8 w-8" /> },
+};
 
 const HISTORY_LABEL: Record<string, string> = {
   stage_changed: "Mudança de fase",
@@ -25,6 +48,13 @@ const HISTORY_LABEL: Record<string, string> = {
   updated: "Oportunidade atualizada",
   lead_updated: "Lead atualizada",
   contact_updated: "Contacto atualizado",
+};
+
+const toLocalInput = (iso: string | null) => {
+  if (!iso) return "";
+  const d = new Date(iso);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 };
 
 function describe(h: HistoryItem) {
@@ -48,6 +78,10 @@ function describe(h: HistoryItem) {
 function OpportunityEditor({ o, onSaved }: { o: Opportunity & { stage_name: string }; onSaved: () => void }) {
   const { canWrite } = useSession();
   const { data: facets } = useFacets();
+  const { data: allFields } = useCustomFields("opportunity");
+  const fields = (allFields ?? []).filter((f) => !f.pipeline_id || f.pipeline_id === o.pipeline_id);
+  const [custom, setCustom] = useState<CustomValues>(o.custom ?? {});
+  const [errors, setErrors] = useState<Record<string, string>>();
   const [f, setF] = useState({
     title: o.title,
     value: String(o.value),
@@ -55,6 +89,8 @@ function OpportunityEditor({ o, onSaved }: { o: Opportunity & { stage_name: stri
     priority: o.priority,
     lead_score: o.lead_score?.toString() ?? "",
     next_action: o.next_action ?? "",
+    next_action_at: toLocalInput(o.next_action_at),
+    expected_close_date: o.expected_close_date ?? "",
     tags: o.tags.join(", "),
   });
   const [note, setNote] = useState("");
@@ -71,16 +107,21 @@ function OpportunityEditor({ o, onSaved }: { o: Opportunity & { stage_name: stri
           priority: f.priority,
           lead_score: f.lead_score === "" ? null : Number(f.lead_score),
           next_action: f.next_action || null,
+          next_action_at: f.next_action_at ? new Date(f.next_action_at).toISOString() : null,
+          expected_close_date: f.expected_close_date || null,
           tags: f.tags.split(",").map((t) => t.trim()).filter(Boolean),
+          custom: editableValues(fields, custom),
         },
       }),
     onSuccess: () => {
+      setErrors(undefined);
       toast.success("Oportunidade atualizada.");
       qc.invalidateQueries({ queryKey: ["board"] });
       onSaved();
     },
     onError: (e: ApiError) => {
       toast.error(e.message);
+      setErrors(fieldErrors(e.detail));
       if (e.status === 409) onSaved();
     },
   });
@@ -121,8 +162,16 @@ function OpportunityEditor({ o, onSaved }: { o: Opportunity & { stage_name: stri
         </Field>
         <Field label="Lead Scoring (0-100)"><Input type="number" min={0} max={100} value={f.lead_score} disabled={!canWrite} onChange={(e) => setF({ ...f, lead_score: e.target.value })} /></Field>
         <Field label="Próxima ação"><Input value={f.next_action} disabled={!canWrite} onChange={(e) => setF({ ...f, next_action: e.target.value })} /></Field>
+        <Field label="Data da próxima ação"><Input type="datetime-local" value={f.next_action_at} disabled={!canWrite} onChange={(e) => setF({ ...f, next_action_at: e.target.value })} /></Field>
+        <Field label="Data prevista de fecho"><Input type="date" value={f.expected_close_date} disabled={!canWrite} onChange={(e) => setF({ ...f, expected_close_date: e.target.value })} /></Field>
         <Field label="Tags (separadas por vírgulas)"><Input value={f.tags} disabled={!canWrite} onChange={(e) => setF({ ...f, tags: e.target.value })} /></Field>
       </div>
+      {fields.length > 0 && (
+        <div className="border-t pt-3">
+          <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">Campos personalizados</div>
+          <CustomFieldsForm fields={fields} values={custom} errors={errors} disabled={!canWrite} onChange={(k, v) => setCustom({ ...custom, [k]: v })} />
+        </div>
+      )}
       {canWrite && (
         <div className="flex justify-end">
           <Button size="sm" loading={save.isPending} onClick={() => save.mutate()}><Save className="h-4 w-4" /> Guardar oportunidade</Button>
@@ -148,9 +197,21 @@ export function ContactDrawer({ contactId, onClose }: { contactId: string | null
     enabled: !!contactId,
   });
   const [form, setForm] = useState<Partial<Contact>>({});
+  const [custom, setCustom] = useState<CustomValues>({});
+  const [errors, setErrors] = useState<Record<string, string>>();
   useEffect(() => {
-    if (data) setForm(data.contact);
+    if (data) {
+      setForm(data.contact);
+      setCustom(data.contact.custom ?? {});
+      setErrors(undefined);
+    }
   }, [data]);
+  const { data: companies } = useQuery({
+    queryKey: ["company-names", contactId],
+    queryFn: () => api<Paged<Company>>("/companies", { query: { page_size: 200 } }),
+    enabled: !!contactId && canWrite,
+    staleTime: 60_000,
+  });
   useEffect(() => setTab("geral"), [contactId]);
 
   const save = useMutation({
@@ -161,14 +222,20 @@ export function ContactDrawer({ contactId, onClose }: { contactId: string | null
       body.first_name = form.first_name ?? "";
       body.last_name = form.last_name ?? "";
       body.tags = form.tags ?? [];
+      body.custom = editableValues(data?.fields ?? [], custom);
       return api(`/contacts/${contactId}`, { method: "PATCH", body });
     },
     onSuccess: () => {
+      setErrors(undefined);
       toast.success("Contacto guardado.");
       refetch();
       qc.invalidateQueries({ queryKey: ["leads"] });
+      qc.invalidateQueries({ queryKey: ["companies"] });
     },
-    onError: (e: ApiError) => toast.error(e.message),
+    onError: (e: ApiError) => {
+      toast.error(e.message);
+      setErrors(fieldErrors(e.detail));
+    },
   });
   const consent = useMutation({
     mutationFn: (value: boolean) => api(`/contacts/${contactId}`, { method: "PATCH", body: { consent_marketing: value } }),
@@ -211,10 +278,16 @@ export function ContactDrawer({ contactId, onClose }: { contactId: string | null
                 onChange={setTab}
                 tabs={[
                   { key: "geral", label: "Informação Geral" },
-                  { key: "oportunidades", label: "Oportunidades", count: data.opportunities.length },
                   { key: "historico", label: "Histórico", count: data.history.length },
-                  { key: "origem", label: "Origem e Atribuição", count: data.leads.length },
+                  { key: "conversas", label: "Conversas" },
+                  { key: "oportunidades", label: "Oportunidades", count: data.opportunities.length },
+                  { key: "tarefas", label: "Tarefas" },
+                  { key: "reunioes", label: "Reuniões" },
+                  { key: "documentos", label: "Documentos" },
+                  { key: "propostas", label: "Propostas" },
+                  { key: "vendas", label: "Vendas", count: data.opportunities.filter((o) => o.status === "won").length },
                   { key: "ia", label: "Inteligência Artificial" },
+                  { key: "origem", label: "Origem e Atribuição", count: data.leads.length },
                   { key: "consentimentos", label: "Consentimentos" },
                 ]}
               />
@@ -229,7 +302,12 @@ export function ContactDrawer({ contactId, onClose }: { contactId: string | null
                   {input("email", "Email", "email")}
                   {input("phone", "Telefone")}
                   {input("whatsapp", "WhatsApp")}
-                  {input("company_name", "Empresa")}
+                  <Field label="Empresa" hint="Escolha uma empresa existente ou escreva um nome novo para a criar.">
+                    <Input list="dx-company-names" value={form.company_name ?? ""} disabled={!canWrite} onChange={(e) => setForm({ ...form, company_name: e.target.value })} />
+                    <datalist id="dx-company-names">
+                      {companies?.items.map((co) => <option key={co.id} value={co.name} />)}
+                    </datalist>
+                  </Field>
                   {input("nif", "NIF")}
                   {input("website", "Website")}
                   {input("location", "Localização")}
@@ -239,6 +317,12 @@ export function ContactDrawer({ contactId, onClose }: { contactId: string | null
                     <Input value={(form.tags ?? []).join(", ")} disabled={!canWrite} onChange={(e) => setForm({ ...form, tags: e.target.value.split(",").map((t) => t.trim()).filter(Boolean) })} />
                   </Field>
                 </div>
+                {data.fields.some((f) => !f.hidden) && (
+                  <div className="border-t pt-3">
+                    <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">Campos personalizados</div>
+                    <CustomFieldsForm fields={data.fields} values={custom} errors={errors} disabled={!canWrite} onChange={(k, v) => setCustom({ ...custom, [k]: v })} />
+                  </div>
+                )}
                 <Field label="Notas internas"><Textarea rows={4} value={form.notes ?? ""} disabled={!canWrite} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></Field>
                 <div className="text-xs text-muted">Data de entrada: {fmtDateTime(c.created_at)} · Primeira origem: {label(SOURCE_LABELS, c.first_source)} · Última origem: {label(SOURCE_LABELS, c.last_source)}</div>
                 {canWrite && <div className="flex justify-end"><Button loading={save.isPending} onClick={() => save.mutate()}><Save className="h-4 w-4" /> Guardar contacto</Button></div>}
@@ -250,6 +334,36 @@ export function ContactDrawer({ contactId, onClose }: { contactId: string | null
                 {data.opportunities.map((o) => <OpportunityEditor key={`${o.id}-${o.version}`} o={o} onSaved={() => refetch()} />)}
               </div>
             )}
+            {PLANNED_TABS[tab] && (
+              <Empty title={`${PLANNED_TABS[tab]!.title} — disponível na Fase ${PLANNED_TABS[tab]!.phase}`} icon={PLANNED_TABS[tab]!.icon}>
+                Este separador fica ligado aos registos deste contacto quando o módulo for disponibilizado (ver plano de fases).
+              </Empty>
+            )}
+            {tab === "vendas" && (() => {
+              const won = data.opportunities.filter((o) => o.status === "won");
+              return won.length === 0 ? (
+                <Empty title="Sem vendas registadas" icon={<Trophy className="h-8 w-8" />}>As oportunidades ganhas deste contacto aparecem aqui.</Empty>
+              ) : (
+                <div className="overflow-hidden rounded-xl border">
+                  <table className="w-full text-sm">
+                    <thead className="surface-2 text-left text-xs text-muted">
+                      <tr><th className="px-3 py-2">Oportunidade</th><th className="px-3 py-2">Fechada em</th><th className="px-3 py-2">Origem</th><th className="px-3 py-2 text-right">Valor</th></tr>
+                    </thead>
+                    <tbody>
+                      {won.map((o) => (
+                        <tr key={o.id} className="border-t">
+                          <td className="px-3 py-2">{o.title}</td>
+                          <td className="px-3 py-2">{fmtDate(o.closed_at)}</td>
+                          <td className="px-3 py-2">{label(SOURCE_LABELS, o.source)}{o.campaign ? ` · ${o.campaign}` : ""}</td>
+                          <td className="px-3 py-2 text-right font-medium">{fmtEUR(o.value)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                    <tfoot><tr className="border-t font-semibold"><td className="px-3 py-2" colSpan={3}>Total</td><td className="px-3 py-2 text-right">{fmtEUR(won.reduce((a, o) => a + o.value, 0))}</td></tr></tfoot>
+                  </table>
+                </div>
+              );
+            })()}
             {tab === "historico" && (
               <ol className="relative space-y-4 border-l pl-5">
                 {data.history.map((h) => (

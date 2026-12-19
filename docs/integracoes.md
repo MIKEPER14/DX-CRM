@@ -36,6 +36,7 @@ Campos com nomes diferentes podem ser mapeados no webhook (`field_mapping`, ex.:
 - **Idempotência**: o mesmo evento (cabeçalho `Idempotency-Key`, `event_id` ou impressão digital do payload)
   só é processado uma vez; repetições devolvem `"status": "duplicate"`.
 - **Contacto**: deduplicado por email e depois por telefone.
+- **Empresa**: se vier `company_name`, o contacto é ligado à empresa com esse nome (sem distinguir maiúsculas) ou é criada uma nova.
 - **Lead**: cada entrada válida cria uma lead com a sua atribuição.
 - **Oportunidade**: só é criada se o contacto não tiver já uma oportunidade aberta nesse funil.
 - **Origem**: inferida de gclid/fbclid/UTM (google_ads, meta_ads, linkedin, email, orgânico, direto…).

@@ -11,8 +11,26 @@ from sqlalchemy.orm import selectinload
 from ..audit import activity
 from ..config import get_settings
 from ..deps import Ctx, get_ctx, writer
-from ..models import Activity, Contact, Lead, LeadStatus, Opportunity, Pipeline, Role, Stage
+from ..models import (
+    Activity,
+    Company,
+    Contact,
+    Lead,
+    LeadStatus,
+    Opportunity,
+    Pipeline,
+    Role,
+    Stage,
+)
 from ..serializers import contact_out, lead_out, opportunity_out
+from ..services.access import ensure_pipeline_access, filter_pipelines
+from ..services.companies import find_or_create_company, link_contact
+from ..services.custom_fields import (
+    field_out,
+    list_fields,
+    validate_values,
+    with_formulas,
+)
 from ..services.ingest import IngestError, ingest_lead, normalize
 from .opportunities import owners_map, scope_opportunities
 
@@ -59,6 +77,9 @@ class ContactUpdate(BaseModel):
     tags: list[str] | None = None
     notes: str | None = None
     consent_marketing: bool | None = None
+    company_id: uuid.UUID | None = None
+    clear_company: bool = False
+    custom: dict | None = None
 
 
 def _lead_scope(ctx: Ctx, q):
@@ -136,12 +157,12 @@ def facets(ctx: Ctx = Depends(get_ctx)):
 def create_lead(body: LeadCreate, ctx: Ctx = Depends(writer)):
     tenant_id = ctx.require_tenant()
     if body.pipeline_id:
-        pipeline = ctx.db.get(Pipeline, body.pipeline_id)
+        pipeline = ensure_pipeline_access(ctx, ctx.db.get(Pipeline, body.pipeline_id))
     else:
-        pipeline = ctx.db.scalar(
+        pipeline = ctx.db.scalar(filter_pipelines(ctx,
             select(Pipeline).where(Pipeline.tenant_id == tenant_id, Pipeline.archived.is_(False))
             .order_by(Pipeline.is_default.desc(), Pipeline.position)
-        )
+        ))
     if not pipeline or pipeline.tenant_id != tenant_id:
         raise HTTPException(422, "Não existe nenhum funil ativo. Crie um funil primeiro.")
     stages = [s for s in pipeline.stages if not s.archived]
@@ -192,6 +213,7 @@ def update_lead(lid: uuid.UUID, body: LeadUpdate, ctx: Ctx = Depends(writer)):
 @router.get("/contacts")
 def list_contacts(
     search: str | None = None,
+    company_id: uuid.UUID | None = None,
     page: int = Query(1, ge=1),
     page_size: int = Query(25, ge=1, le=200),
     ctx: Ctx = Depends(get_ctx),
@@ -204,6 +226,8 @@ def list_contacts(
             or_(Opportunity.owner_id == ctx.user.id, Opportunity.owner_id.is_(None))
         )
         q = q.where(Contact.id.in_(mine))
+    if company_id:
+        q = q.where(Contact.company_id == company_id)
     if search:
         like = f"%{search.strip()}%"
         q = q.where(or_(Contact.first_name.ilike(like), Contact.last_name.ilike(like), Contact.email.ilike(like),
@@ -241,8 +265,10 @@ def get_contact(cid: uuid.UUID, ctx: Ctx = Depends(get_ctx)):
     stage_names = {s.id: s.name for s in ctx.db.scalars(select(Stage).where(Stage.id.in_([o.stage_id for o in opps])))}
     hist = ctx.db.scalars(select(Activity).where(Activity.contact_id == c.id).order_by(Activity.created_at.desc())
                           .limit(200)).all()
+    fields = list_fields(ctx.db, c.tenant_id, "contact")
     return {
-        "contact": contact_out(c),
+        "contact": {**contact_out(c), "custom": with_formulas(fields, c.custom)},
+        "fields": [field_out(f) for f in fields],
         "leads": [lead_out(x, owners) for x in leads],
         "opportunities": [{**opportunity_out(o, owners), "stage_name": stage_names.get(o.stage_id)} for o in opps],
         "history": [{"id": str(a.id), "type": a.type, "data": a.data, "user_name": owners.get(a.user_id),
@@ -254,9 +280,31 @@ def get_contact(cid: uuid.UUID, ctx: Ctx = Depends(get_ctx)):
 @router.patch("/contacts/{cid}")
 def update_contact(cid: uuid.UUID, body: ContactUpdate, ctx: Ctx = Depends(writer)):
     c = _get_contact(ctx, cid)
-    data = body.model_dump(exclude_unset=True)
+    data = body.model_dump(exclude_unset=True, exclude={"company_id", "clear_company", "custom"})
+    if "company_name" in data:
+        # O nome da empresa é gerido através da ligação à ficha da empresa.
+        name = (data.pop("company_name") or "").strip()
+        if name:
+            link_contact(c, find_or_create_company(ctx.db, c.tenant_id, name, is_demo=c.is_demo))
+            data["company_id"] = c.company_id
+        else:
+            link_contact(c, None)
+            data["company_id"] = None
     for k, v in data.items():
-        setattr(c, k, v)
+        if k != "company_id":
+            setattr(c, k, v)
+    if body.company_id is not None:
+        company = ctx.db.get(Company, body.company_id)
+        if not company or company.tenant_id != c.tenant_id:
+            raise HTTPException(422, "Empresa inválida.")
+        link_contact(c, company)
+        data["company_id"] = company.id
+    if body.clear_company:
+        link_contact(c, None)
+        data["company_id"] = None
+    if body.custom is not None:
+        c.custom = validate_values(list_fields(ctx.db, c.tenant_id, "contact"), c.custom, body.custom)
+        data["custom"] = sorted(body.custom)
     if "consent_marketing" in data:
         c.consent_at = func.now()
     activity(ctx.db, "contact_updated", tenant_id=c.tenant_id, contact_id=c.id, user_id=ctx.user.id,

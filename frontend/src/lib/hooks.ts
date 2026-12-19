@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { api } from "./api";
-import type { Pipeline } from "./types";
+import type { CustomEntity, CustomField, Pipeline, UserRow } from "./types";
 import { useSession } from "@/state/session";
 
 export function usePipelines(includeArchived = false) {
@@ -34,5 +34,25 @@ export function useRequirable() {
     queryKey: ["requirable"],
     queryFn: () => api<{ requirable_fields: Record<string, string> }>("/pipelines/meta"),
     staleTime: Infinity,
+  });
+}
+
+export function useCustomFields(entity: CustomEntity, includeArchived = false) {
+  const { tenantId } = useSession();
+  return useQuery({
+    queryKey: ["custom-fields", tenantId, entity, includeArchived],
+    queryFn: () => api<CustomField[]>("/custom-fields", { query: { entity, include_archived: includeArchived } }),
+    enabled: !!tenantId,
+  });
+}
+
+/** Utilizadores ativos da empresa ativa (apenas perfis de administração). */
+export function useTenantUsers(enabled = true) {
+  const { tenantId, isAdmin } = useSession();
+  return useQuery({
+    queryKey: ["tenant-users", tenantId],
+    queryFn: () => api<UserRow[]>("/users"),
+    enabled: enabled && isAdmin && !!tenantId,
+    select: (rows) => rows.filter((u) => u.is_active && u.tenant_id === tenantId),
   });
 }

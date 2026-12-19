@@ -5,6 +5,7 @@ import { Briefcase } from "lucide-react";
 import { Badge, Card, Empty, Input, PageHeader, Select, Spinner, Button } from "@/components/ui";
 import { Pagination } from "@/components/Pagination";
 import { ContactDrawer } from "@/components/leads/ContactDrawer";
+import { ExportMenu } from "@/components/io/ExportMenu";
 import { api } from "@/lib/api";
 import { SOURCE_LABELS, fmtDate, fmtEUR, label } from "@/lib/format";
 import type { Opportunity, Paged } from "@/lib/types";
@@ -18,7 +19,7 @@ const nextDay = (d: string) => {
 };
 
 export default function OpportunitiesPage() {
-  const { tenantId } = useSession();
+  const { tenantId, canWrite } = useSession();
   const [params, setParams] = useSearchParams();
   const [search, setSearch] = useState("");
   const [debounced, setDebounced] = useState("");
@@ -51,7 +52,11 @@ export default function OpportunitiesPage() {
   });
   return (
     <div>
-      <PageHeader title="Oportunidades" subtitle="Todos os negócios de todos os funis. Para mover entre fases use o Funil Comercial." />
+      <PageHeader
+        title="Oportunidades"
+        subtitle="Todos os negócios de todos os funis. Para mover entre fases use o Funil Comercial."
+        actions={canWrite && tenantId ? <ExportMenu path="/export/opportunities" query={{ status: get("status") || undefined }} /> : undefined}
+      />
       <div className="mb-3 flex flex-wrap gap-2">
         <Input placeholder="Pesquisar…" value={search} onChange={(e) => setSearch(e.target.value)} className="h-9 w-64" />
         <Select className="h-9 w-auto max-w-60" value={get("status")} onChange={(e) => set("status", e.target.value)} aria-label="Estado">

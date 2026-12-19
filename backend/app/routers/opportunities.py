@@ -27,6 +27,14 @@ from ..models import (
     User,
 )
 from ..serializers import days_since, opportunity_out, stage_out
+from ..services.access import ensure_pipeline_access, filter_opportunities
+from ..services.custom_fields import (
+    field_out,
+    key_applies,
+    list_fields,
+    validate_values,
+    with_formulas,
+)
 from ..services.pipelines import REQUIRABLE_FIELDS
 
 router = APIRouter(prefix="/opportunities", tags=["Oportunidades e Kanban"])
@@ -54,6 +62,7 @@ class OppUpdate(BaseModel):
     lost_reason: str | None = None
     source: str | None = None
     campaign: str | None = None
+    custom: dict | None = None
 
 
 class OppCreate(BaseModel):
@@ -65,6 +74,7 @@ class OppCreate(BaseModel):
     owner_id: uuid.UUID | None = None
     priority: str = Field(default="media", pattern="^(baixa|media|alta)$")
     tags: list[str] = []
+    custom: dict = {}
 
 
 class BulkMoveIn(BaseModel):
@@ -87,7 +97,11 @@ def scope_opportunities(ctx: Ctx, q: Select) -> Select:
         q = q.where(or_(Opportunity.owner_id == ctx.user.id, Opportunity.owner_id.is_(None)))
     if ctx.active_tenant_id:
         q = q.where(Opportunity.tenant_id == ctx.active_tenant_id)
-    return q
+    return filter_opportunities(ctx, q)
+
+
+def opp_fields(ctx: Ctx, tenant_id: uuid.UUID, pipeline_id: uuid.UUID | None):
+    return [f for f in list_fields(ctx.db, tenant_id, "opportunity") if key_applies(f, pipeline_id)]
 
 
 def owners_map(ctx: Ctx) -> dict:
@@ -221,6 +235,8 @@ def apply_stage_change(
         o.stage_entered_at = now
         o.status = OppStatus(target.kind.value)
         o.closed_at = now if target.kind != StageKind.open else None
+        if o.owner_id is None and target.default_owner_id is not None:
+            o.owner_id = target.default_owner_id
         if target.kind != StageKind.lost:
             o.lost_reason = o.lost_reason if target.kind == StageKind.open else None
         activity(
@@ -305,9 +321,7 @@ def board(
     campaign: str | None = None,
     ctx: Ctx = Depends(get_ctx),
 ):
-    p = ctx.db.get(Pipeline, pipeline_id)
-    if not p:
-        raise HTTPException(404, "Funil não encontrado.")
+    p = ensure_pipeline_access(ctx, ctx.db.get(Pipeline, pipeline_id))
     stages = [s for s in p.stages if not s.archived]
     q = select(Opportunity).where(Opportunity.pipeline_id == p.id)
     q = scope_opportunities(ctx, q)
@@ -395,8 +409,8 @@ def list_opportunities(
 @router.post("", status_code=201)
 def create_opportunity(body: OppCreate, ctx: Ctx = Depends(writer)):
     contact = ctx.db.get(Contact, body.contact_id)
-    pipeline = ctx.db.get(Pipeline, body.pipeline_id)
-    if not contact or not pipeline or contact.tenant_id != pipeline.tenant_id:
+    pipeline = ensure_pipeline_access(ctx, ctx.db.get(Pipeline, body.pipeline_id))
+    if not contact or contact.tenant_id != pipeline.tenant_id:
         raise HTTPException(404, "Contacto ou funil não encontrado.")
     stages = [s for s in pipeline.stages if not s.archived]
     stage = next((s for s in stages if s.id == body.stage_id), None) if body.stage_id else stages[0]
@@ -409,11 +423,13 @@ def create_opportunity(body: OppCreate, ctx: Ctx = Depends(writer)):
         stage_id=stage.id,
         title=body.title,
         value=body.value,
-        owner_id=body.owner_id or (ctx.user.id if ctx.user.role == Role.sales else None),
+        owner_id=body.owner_id or (ctx.user.id if ctx.user.role == Role.sales else None) or stage.default_owner_id,
         priority=body.priority,
         tags=body.tags,
         status=OppStatus(stage.kind.value),
         source=contact.first_source,
+        custom=validate_values(opp_fields(ctx, pipeline.tenant_id, pipeline.id), {}, body.custom,
+                               pipeline_id=pipeline.id),
     )
     o.contact = contact
     o.stage = stage
@@ -430,6 +446,9 @@ def get_one(oid: uuid.UUID, ctx: Ctx = Depends(get_ctx)):
     o = get_opportunity(ctx, oid)
     d = opportunity_out(o, owners_map(ctx))
     d["stage_name"] = o.stage.name
+    fields = opp_fields(ctx, o.tenant_id, o.pipeline_id)
+    d["fields"] = [field_out(f) for f in fields]
+    d["custom"] = with_formulas(fields, o.custom, {"value": float(o.value or 0), "lead_score": o.lead_score})
     return d
 
 
@@ -439,8 +458,16 @@ def update_opportunity(oid: uuid.UUID, body: OppUpdate, ctx: Ctx = Depends(write
     ctx.db.refresh(o, with_for_update=True)
     if o.version != body.version:
         raise _conflict(o, ctx)
-    data = body.model_dump(exclude_unset=True, exclude={"version", "clear_owner"})
+    data = body.model_dump(exclude_unset=True, exclude={"version", "clear_owner", "custom"})
     changes = {}
+    if body.custom is not None:
+        new_custom = validate_values(opp_fields(ctx, o.tenant_id, o.pipeline_id), o.custom, body.custom,
+                                     pipeline_id=o.pipeline_id)
+        if new_custom != (o.custom or {}):
+            changed_keys = sorted(k for k in {*new_custom, *(o.custom or {})}
+                                  if new_custom.get(k) != (o.custom or {}).get(k))
+            o.custom = new_custom
+            changes["custom"] = {"fields": changed_keys}
     for k, v in data.items():
         old = getattr(o, k)
         if old != v:

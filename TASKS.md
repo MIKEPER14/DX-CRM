@@ -27,10 +27,18 @@ Legenda: [x] concluído e testado · [ ] por fazer · (Fn) fase prevista
 - [x] Receção de leads qualificadas pelo Rafael (campos de qualificação, lead scoring)
 - [x] Dados de demonstração identificados e removíveis
 
+## Fase 2 — Leads, contactos, empresas, campos personalizados e Kanban ✅
+- [x] Empresas (contas B2B): lista, ficha, totais, ligação de contactos, agrupamento automático dos contactos existentes
+- [x] Campos personalizados (contactos, empresas, oportunidades): 10 tipos incluindo fórmulas controladas; criar, editar, ordenar, ocultar, arquivar
+- [x] Importação CSV/Excel com mapeamento, simulação e relatório de erros; exportação CSV/Excel
+- [x] Ficha da lead com os 12 separadores do PROMPT MASTER (módulos futuros identificados com a fase)
+- [x] Kanban: vistas Tabela e Calendário, permissões por funil, responsável automático por coluna, campos personalizados nos cartões
+- [x] Testes: 13 testes novos (isolamento RLS das novas tabelas, validação, fórmulas, permissões, importação/exportação)
+
 ## Próximos passos
-- [ ] (F2) Empresas (contas B2B), campos personalizados, importação CSV/Excel, exportação
-- [ ] (F2) Permissões por funil
-- [ ] (F3) Tarefas, reuniões, calendário (vistas diária/semanal/mensal/agenda), vista de calendário no Kanban
+- [ ] (F3) Tipo de campo "Ficheiros" (com o módulo Documentos e armazenamento seguro de anexos)
+- [ ] (F3) Tarefas, reuniões, calendário (vistas diária/semanal/mensal/agenda); separadores Tarefas/Reuniões/Documentos/Propostas da ficha
+- [ ] (F8) Automações por coluna e alertas configuráveis
 - [ ] (F3) Construtor de relatórios, exportação PDF/Excel/CSV
 - [ ] (F4) Script de tracking (GTM + consentimento), API do Rafael para mover cartões/criar tarefas/pausar respostas
 - [ ] (F4) Google Ads Offline Conversions e Meta CAPI em modo de teste

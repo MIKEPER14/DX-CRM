@@ -7,6 +7,8 @@ import LoginPage from "@/pages/Login";
 const DashboardPage = lazy(() => import("@/pages/Dashboard"));
 const LeadsPage = lazy(() => import("@/pages/Leads"));
 const ContactsPage = lazy(() => import("@/pages/Contacts"));
+const CompaniesPage = lazy(() => import("@/pages/Companies"));
+const CustomFieldsPage = lazy(() => import("@/pages/admin/CustomFields"));
 const PipelinePage = lazy(() => import("@/pages/Pipeline"));
 const OpportunitiesPage = lazy(() => import("@/pages/Opportunities"));
 const WebhooksPage = lazy(() => import("@/pages/Webhooks"));
@@ -39,6 +41,8 @@ export default function App() {
         <Route path="/" element={<DashboardPage />} />
         <Route path="/leads" element={<LeadsPage />} />
         <Route path="/contactos" element={<ContactsPage />} />
+        <Route path="/empresas" element={<CompaniesPage />} />
+        <Route path="/admin/campos" element={<CustomFieldsPage />} />
         <Route path="/funil" element={<PipelinePage />} />
         <Route path="/oportunidades" element={<OpportunitiesPage />} />
         <Route path="/webhooks" element={<WebhooksPage />} />

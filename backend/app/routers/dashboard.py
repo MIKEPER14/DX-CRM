@@ -5,7 +5,7 @@ from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import Date, and_, cast, func, or_, select
+from sqlalchemy import Date, cast, func, or_, select
 
 from ..config import get_settings
 from ..deps import Ctx, get_ctx
