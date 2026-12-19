@@ -9,7 +9,7 @@ interface Integration {
   name: string;
   category: string;
   phase: number;
-  status: "available" | "planned";
+  status: "available" | "pending" | "planned";
   description: string;
 }
 
@@ -32,6 +32,8 @@ export default function IntegrationsPage() {
                 </div>
                 {i.status === "available" ? (
                   <Badge className="bg-green-100 text-green-700 dark:bg-green-500/15 dark:text-green-300">Disponível</Badge>
+                ) : i.status === "pending" ? (
+                  <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">Pendente · requer credenciais</Badge>
                 ) : (
                   <Badge>Não configurada · Fase {i.phase}</Badge>
                 )}

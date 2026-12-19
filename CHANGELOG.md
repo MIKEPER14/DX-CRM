@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.3.0] — 19/12/2026
+### Adicionado (Fase 3)
+- **Tarefas**: tipos tarefa/chamada/email/lembrete, prioridade, data limite (hora de Lisboa), responsável, ligação a
+  contacto e oportunidade, recorrência diária/semanal/mensal (ao concluir cria a próxima), filtros e contadores.
+- **Reuniões e Calendário**: vistas Diária, Semanal, Mensal e Agenda; estados agendada/realizada/cancelada/falta;
+  exportação `.ics` para Google Calendar ou Outlook. Sincronização direta fica pendente de credenciais.
+- **Ficha da lead**: separadores Tarefas e Reuniões funcionais; o histórico regista tarefas e reuniões.
+- **Relatórios**: construtor com indicadores, gráficos, tabelas, comentários, logótipo, vários clientes e comparação
+  de períodos; templates guardados (criar, duplicar, eliminar); exportação PDF, Excel e CSV (auditada, protegida
+  contra injeção de fórmulas). Dados demo assinalados no PDF.
+- **Business Intelligence**: Objetivos (empresa ou comercial), Comparação de períodos (anterior, homóloga ou
+  personalizada), Rentabilidade por campanha/origem e página Vendas.
+- **Dashboard**: filtro por estado da lead; o KPI Reuniões passa a contar as reuniões registadas; novos KPIs
+  Reuniões realizadas e Tarefas em atraso; widgets Objetivos, Agenda e Distribuição de oportunidades.
+
+### Alterado
+- Propostas, Documentos e tipo de campo "Ficheiros" passam para a Fase 4; envio agendado de relatórios para a Fase 8.
+- ROAS apresentado com vírgula decimal.
+
+### Notas
+- Nova dependência `reportlab` e migração `0004`; após atualizar execute `docker compose up -d --build`.
+
+
 ## [0.2.0] — 19/12/2026
 ### Adicionado (Fase 2)
 - **Empresas (contas B2B)**: lista com pesquisa, filtro por setor, totais (contactos, pipeline aberto, vendas

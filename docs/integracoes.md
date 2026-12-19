@@ -86,6 +86,13 @@ o Rafael envia, além dos dados de contacto:
 Estes campos aparecem no separador **IA** da ficha do contacto e em **Rafael IA**. Uma segunda conversa do
 mesmo contacto atualiza a qualificação sem duplicar a oportunidade.
 
+## Calendários
+
+- **Exportação .ics** (disponível): cada reunião pode ser descarregada e importada no Google Calendar, Outlook
+  ou Apple Calendar.
+- **Google Calendar** e **Outlook** (pendentes): conectores criados em Integrações; a sincronização exige
+  credenciais OAuth e fica para a Fase 4.
+
 ## Integrações pendentes
 
 Google Ads, Meta Ads, GA4, Search Console, Google Business Profile, WhatsApp, Email, Brevo/Mailchimp, Infinity

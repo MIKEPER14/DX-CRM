@@ -19,6 +19,7 @@ import {
   YAxis,
 } from "recharts";
 import { Card, Empty } from "@/components/ui";
+import { AgendaWidget, GoalsWidget } from "./extraWidgets";
 import { SOURCE_LABELS, CHANNEL_LABELS, fmtDate, fmtEUR, fmtNum, fmtPct, label } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -32,6 +33,8 @@ export interface Kpis {
   qualified_leads: number;
   lost_leads: number;
   meetings: number;
+  meetings_held?: number;
+  tasks_overdue?: number;
   proposals: number;
   won_deals: number;
   lost_deals: number;
@@ -58,6 +61,7 @@ export interface Charts {
   funnel: { stage: string; color: string; count: number; value: number }[];
   by_owner: { owner: string; won: number; lost: number; revenue: number; open: number; conversion_rate: number | null }[];
   platform_comparison: { platform: string; spend: number; clicks: number; conversions: number; ctr: number | null; cpc: number | null }[];
+  opps_distribution?: { name: string; count: number; value: number }[];
 }
 export interface WidgetCtx {
   summary?: Summary;
@@ -129,7 +133,8 @@ function CommercialKpis({ summary, drill }: WidgetCtx) {
         <Kpi title="Por contactar" k="to_contact_leads" value={fmtNum(k.to_contact_leads)} delta={d.to_contact_leads} onClick={() => drill("/leads", { ...range, to_contact: "1" })} />
         <Kpi title="Qualificadas" k="qualified_leads" value={fmtNum(k.qualified_leads)} delta={d.qualified_leads} onClick={() => drill("/leads", { ...range, status: "qualificada" })} />
         <Kpi title="Leads perdidas" k="lost_leads" value={fmtNum(k.lost_leads)} delta={d.lost_leads} onClick={() => drill("/leads", { ...range, status: "perdida" })} />
-        <Kpi title="Reuniões agendadas" k="meetings" value={fmtNum(k.meetings)} delta={d.meetings} hint="Oportunidades que entraram numa fase com o marco 'Reunião agendada'" />
+        <Kpi title="Reuniões agendadas" k="meetings" value={fmtNum(k.meetings)} delta={d.meetings} onClick={() => drill("/calendario")} hint="Reuniões criadas no período (exclui canceladas)" />
+        <Kpi title="Reuniões realizadas" k="meetings_held" value={fmtNum(k.meetings_held ?? 0)} delta={d.meetings_held} onClick={() => drill("/calendario")} hint="Reuniões do período marcadas como realizadas" />
         <Kpi title="Propostas enviadas" k="proposals" value={fmtNum(k.proposals)} delta={d.proposals} hint="Oportunidades que entraram numa fase com o marco 'Proposta enviada'" />
         <Kpi title="Negócios ganhos" k="won_deals" value={fmtNum(k.won_deals)} delta={d.won_deals} onClick={() => drill("/oportunidades", { status: "won", de: range.de, ate: range.ate })} />
         <Kpi title="Negócios perdidos" k="lost_deals" value={fmtNum(k.lost_deals)} delta={d.lost_deals} onClick={() => drill("/oportunidades", { status: "lost", de: range.de, ate: range.ate })} />
@@ -139,6 +144,7 @@ function CommercialKpis({ summary, drill }: WidgetCtx) {
         <Kpi title="Receita comercial" k="revenue" value={fmtEUR(k.revenue)} delta={d.revenue} onClick={() => drill("/oportunidades", { status: "won", de: range.de, ate: range.ate })} />
         <Kpi title="Valor do pipeline" k="pipeline_value" value={fmtEUR(k.pipeline_value)} onClick={() => drill("/oportunidades", { status: "open" })} hint="Soma das oportunidades em aberto (atual)" />
         <Kpi title="Previsão de vendas" k="forecast" value={fmtEUR(k.forecast)} onClick={() => drill("/oportunidades", { status: "open" })} hint="Valor × probabilidade de cada fase (atual)" />
+        <Kpi title="Tarefas em atraso" k="tasks_overdue" value={fmtNum(k.tasks_overdue ?? 0)} onClick={() => drill("/tarefas", { vista: "overdue" })} hint="Tarefas pendentes com data limite ultrapassada (atual)" />
       </div>
     </WidgetFrame>
   );
@@ -160,12 +166,12 @@ function MarketingKpis({ summary }: WidgetCtx) {
           <Kpi title="CPC" k="cpc" value={fmtEUR(mk.cpc, true)} delta={d.cpc} />
           <Kpi title="CPM" k="cpm" value={fmtEUR(mk.cpm, true)} delta={d.cpm} />
           <Kpi title="Conversões (plataforma)" k="platform_conversions" value={fmtNum(Math.round(mk.platform_conversions ?? 0))} delta={d.platform_conversions} hint="Declaradas pelas plataformas; podem estar duplicadas entre plataformas" />
-          <Kpi title="ROAS (plataforma)" k="platform_roas" value={mk.platform_roas === null ? "—" : `${mk.platform_roas.toFixed(2)}x`} delta={d.platform_roas} />
+          <Kpi title="ROAS (plataforma)" k="platform_roas" value={mk.platform_roas === null ? "—" : `${mk.platform_roas.toFixed(2).replace(".", ",")}x`} delta={d.platform_roas} />
           <Kpi title="Leads pagas (CRM)" k="crm_paid_leads" value={fmtNum(mk.crm_paid_leads)} delta={d.crm_paid_leads} />
           <Kpi title="Custo por lead" k="cpl" value={fmtEUR(mk.cpl, true)} delta={d.cpl} hint="CPL = Investimento / Leads atribuídas (CRM)" />
           <Kpi title="Custo por aquisição" k="cpa" value={fmtEUR(mk.cpa)} delta={d.cpa} hint="CPA = Investimento / Negócios ganhos atribuídos a campanhas pagas" />
           <Kpi title="Receita atribuída (CRM)" k="attributed_revenue" value={fmtEUR(mk.attributed_revenue)} delta={d.attributed_revenue} />
-          <Kpi title="ROAS (CRM)" k="roas" value={mk.roas === null ? "—" : `${mk.roas.toFixed(2)}x`} delta={d.roas} hint="Receita atribuída registada no CRM / Investimento" />
+          <Kpi title="ROAS (CRM)" k="roas" value={mk.roas === null ? "—" : `${mk.roas.toFixed(2).replace(".", ",")}x`} delta={d.roas} hint="Receita atribuída registada no CRM / Investimento" />
           <Kpi title="CAC" k="cac" value={fmtEUR(mk.cac)} delta={d.cac} hint="Custos de aquisição / Novos clientes no período" />
         </div>
       )}
@@ -237,7 +243,7 @@ function SpendRevenue({ charts }: WidgetCtx) {
   );
 }
 
-function Donut({ data, title, map, onPick }: { data: { name: string; value: number }[]; title: string; map?: Record<string, string>; onPick?: (name: string) => void }) {
+function Donut({ data, title, map, onPick, valueFmt }: { data: { name: string; value: number }[]; title: string; map?: Record<string, string>; onPick?: (name: string) => void; valueFmt?: (v: number) => string }) {
   const rows = data.map((d) => ({ ...d, label: map ? label(map, d.name) : d.name }));
   return (
     <WidgetFrame title={title}>
@@ -250,7 +256,7 @@ function Donut({ data, title, map, onPick }: { data: { name: string; value: numb
               <Pie data={rows} dataKey="value" nameKey="label" innerRadius={55} outerRadius={85} paddingAngle={2} onClick={(e) => onPick?.((e as unknown as { name: string }).name)}>
                 {rows.map((_, i) => <Cell key={i} fill={PALETTE[i % PALETTE.length]} className={onPick ? "cursor-pointer" : ""} />)}
               </Pie>
-              <Tooltip contentStyle={tooltipStyle} />
+              <Tooltip contentStyle={tooltipStyle} formatter={valueFmt ? (v) => valueFmt(Number(v)) : undefined} />
             </PieChart>
           </ResponsiveContainer>
           <ul className="w-full space-y-1 text-sm">
@@ -259,7 +265,7 @@ function Donut({ data, title, map, onPick }: { data: { name: string; value: numb
                 <button disabled={!onPick} onClick={() => onPick?.(r.name)} className="flex w-full items-center gap-2 rounded px-1 text-left enabled:hover:bg-black/5 dark:enabled:hover:bg-white/10">
                   <span className="h-2.5 w-2.5 rounded-sm" style={{ background: PALETTE[i % PALETTE.length] }} />
                   <span className="truncate">{r.label}</span>
-                  <span className="ml-auto font-medium">{r.value}</span>
+                  <span className="ml-auto font-medium">{valueFmt ? valueFmt(r.value) : r.value}</span>
                 </button>
               </li>
             ))}
@@ -351,6 +357,19 @@ function Platforms({ charts }: WidgetCtx) {
   );
 }
 
+function OppsDistribution({ charts, drill }: WidgetCtx) {
+  const rows = (charts?.opps_distribution ?? []).map((r) => ({ name: r.name, value: r.value, count: r.count }));
+  return (
+    <Donut
+      title="Distribuição de oportunidades em aberto (valor)"
+      data={rows}
+      map={SOURCE_LABELS}
+      valueFmt={(v) => fmtEUR(v)}
+      onPick={(n) => drill("/oportunidades", { status: "open", source: n === "Sem informação" ? "" : n })}
+    />
+  );
+}
+
 export interface WidgetDef {
   title: string;
   defaultW: 1 | 2 | 3;
@@ -369,6 +388,23 @@ export const WIDGETS: Record<string, WidgetDef> = {
   funnel: { title: "Funil de conversão", defaultW: 1, render: (c) => <Funnel {...c} /> },
   by_owner: { title: "Performance por comercial", defaultW: 2, render: (c) => <ByOwner {...c} /> },
   platforms: { title: "Comparação entre plataformas", defaultW: 1, render: (c) => <Platforms {...c} /> },
+  opps_distribution: { title: "Distribuição de oportunidades", defaultW: 1, render: (c) => <OppsDistribution {...c} /> },
+  goals: { title: "Objetivos", defaultW: 1, render: () => <GoalsWidget /> },
+  agenda: { title: "Próximas reuniões e tarefas", defaultW: 1, render: () => <AgendaWidget /> },
+};
+
+/** Gráficos do construtor de relatórios → widgets do dashboard (mesma apresentação). */
+export const REPORT_CHART_WIDGET: Record<string, string> = {
+  leads_daily: "leads_daily",
+  sales_monthly: "sales_monthly",
+  spend_vs_revenue: "spend_revenue",
+  leads_by_source: "leads_source",
+  leads_by_campaign: "leads_campaign",
+  leads_by_channel: "leads_channel",
+  funnel: "funnel",
+  by_owner: "by_owner",
+  platform_comparison: "platforms",
+  opps_distribution: "opps_distribution",
 };
 
 export const DEFAULT_LAYOUT = [

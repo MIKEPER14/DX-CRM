@@ -4,7 +4,9 @@ from fastapi.responses import JSONResponse
 from .config import get_settings
 from .routers import (
     admin,
+    agenda,
     auth,
+    bi,
     companies,
     custom_fields,
     dashboard,
@@ -24,7 +26,7 @@ app = FastAPI(
     description="API do DX-CRM by Digital Xperience. Autenticação por cookie de sessão; "
     "pedidos de escrita exigem o cabeçalho `X-DX-CSRF: 1`. A receção de leads em `/api/v1/hooks/{id}` "
     "usa o token do webhook.",
-    version="0.1.0",
+    version="0.3.0",
     docs_url="/docs",
     openapi_url="/openapi.json",
 )
@@ -56,6 +58,8 @@ for r in (
     webhooks.router,
     webhooks.public,
     dashboard.router,
+    agenda.router,
+    bi.router,
     admin.router,
     system.router,
 ):

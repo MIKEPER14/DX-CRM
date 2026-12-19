@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import { Button, Dialog, Field, Input, Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger, PageHeader, Select } from "@/components/ui";
 import { DEFAULT_LAYOUT, WIDGETS, type Charts, type Summary } from "@/components/dashboard/widgets";
 import { api, ApiError } from "@/lib/api";
-import { SOURCE_LABELS, fmtDate, label } from "@/lib/format";
+import { LEAD_STATUS, SOURCE_LABELS, fmtDate, label } from "@/lib/format";
 import { useFacets, useLeadFacets, usePipelines } from "@/lib/hooks";
 import { PERIOD_LABELS, periodRange, type PeriodKey } from "@/lib/periods";
 import { cn } from "@/lib/utils";
@@ -52,7 +52,7 @@ export default function DashboardPage() {
   const [period, setPeriod] = useState<PeriodKey>("30d");
   const [custom, setCustom] = useState(periodRange("30d"));
   const [compare, setCompare] = useState<"previous" | "yoy" | "none">("previous");
-  const [flt, setFlt] = useState({ source: "", campaign: "", owner_id: "", pipeline_id: "", platform: "" });
+  const [flt, setFlt] = useState({ source: "", campaign: "", owner_id: "", pipeline_id: "", platform: "", status: "" });
   const range = period === "custom" ? custom : periodRange(period);
   const { data: facets } = useFacets();
   const { data: leadFacets } = useLeadFacets();
@@ -193,6 +193,10 @@ export default function DashboardPage() {
         <Select value={flt.platform} onChange={(e) => setFlt({ ...flt, platform: e.target.value })} className="h-9 w-auto max-w-60" aria-label="Plataforma">
           <option value="">Todas as plataformas</option>
           {facets?.platforms.map((s) => <option key={s} value={s}>{label(SOURCE_LABELS, s)}</option>)}
+        </Select>
+        <Select value={flt.status} onChange={(e) => setFlt({ ...flt, status: e.target.value })} className="h-9 w-auto max-w-60" aria-label="Estado da lead">
+          <option value="">Todos os estados da lead</option>
+          {Object.entries(LEAD_STATUS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
         </Select>
         {facets && facets.owners.length > 0 && (
           <Select value={flt.owner_id} onChange={(e) => setFlt({ ...flt, owner_id: e.target.value })} className="h-9 w-auto max-w-60" aria-label="Comercial">

@@ -39,6 +39,9 @@ Formulários / Rafael / n8n ──► POST /api/v1/hooks/{id}  (token por webhoo
   numa lista restrita de operações (sem `eval`), avaliadas no servidor.
 - `Pipeline.allowed_user_ids` (vazio = toda a equipa; administradores veem sempre tudo) e
   `Stage.default_owner_id` (responsável atribuído quando a oportunidade entra na coluna sem responsável).
+- **Task** (com recorrência; ao concluir cria a próxima mantendo a hora de Lisboa), **Meeting** (estado e resultado,
+  exportação .ics), **ReportTemplate** (configuração JSONB e logótipo validado), **Goal** (meta por período,
+  empresa ou comercial). Migração `0004`.
 
 ## Isolamento multiempresa
 
@@ -46,7 +49,11 @@ Formulários / Rafael / n8n ──► POST /api/v1/hooks/{id}  (token por webhoo
 2. **Base de dados**: Row Level Security em todas as tabelas com `tenant_id` (migração `0002`), política
    `tenant_isolation` com a função `dx_tenant_ok()`. A aplicação liga-se com a role `dx_app`, **sem
    BYPASSRLS**; mesmo um erro de código não devolve dados de outra empresa. Os testes confirmam leitura e escrita
-   recusadas ao nível da base de dados. As tabelas `companies` e `custom_fields` (migração `0003`) têm a mesma política.
+   recusadas ao nível da base de dados. As tabelas `companies` e `custom_fields` (migração `0003`) e `tasks`, `meetings`, `report_templates`, `goals`
+   (migração `0004`) têm a mesma política.
+3. **Relatórios multicliente**: o servidor valida cada empresa pedida (Super Administrador: todas; Gestor de
+   Conta: apenas as atribuídas; restantes: só a própria) e calcula cada uma numa transação com o RLS limitado a
+   essa empresa.
 
 ## Segurança
 
