@@ -75,8 +75,15 @@ export async function apiUpload<T = unknown>(path: string, form: FormData): Prom
 }
 
 /** Descarrega um ficheiro gerado pela API (exportações), mantendo a empresa ativa. */
-export async function apiDownload(path: string, query?: Query) {
-  const res = await fetch(`/api/v1${path}${qs(query)}`, { headers: headersFor(), credentials: "same-origin" });
+export async function apiDownload(path: string, query?: Query, body?: unknown) {
+  const headers = headersFor();
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  const res = await fetch(`/api/v1${path}${qs(query)}`, {
+    method: body !== undefined ? "POST" : "GET",
+    headers,
+    credentials: "same-origin",
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
   if (!res.ok) return fail(res);
   const blob = await res.blob();
   const cd = res.headers.get("Content-Disposition") ?? "";

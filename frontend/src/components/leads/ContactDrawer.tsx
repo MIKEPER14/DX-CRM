@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bot, CalendarClock, CheckSquare, FileText, Files, Mail, MessagesSquare, Phone, Save, Trophy } from "lucide-react";
+import { Bot, FileText, Files, Mail, MessagesSquare, Phone, Save, Trophy } from "lucide-react";
 import { toast } from "sonner";
 import { Avatar, Badge, Button, Drawer, Empty, Field, Input, Select, Spinner, Tabs, Textarea } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
@@ -9,6 +9,9 @@ import { useCustomFields, useFacets } from "@/lib/hooks";
 import type { Company, Contact, CustomField, CustomValues, HistoryItem, Lead, Opportunity, Paged } from "@/lib/types";
 import { CustomFieldsForm, editableValues, fieldErrors } from "@/components/custom/CustomFieldsForm";
 import { useSession } from "@/state/session";
+import { ContactAgenda } from "@/components/agenda/ContactAgenda";
+import { MEETING_STATUS_LABELS } from "@/components/agenda/AgendaDialogs";
+import type { MeetingStatus } from "@/lib/types";
 
 interface Ficha {
   contact: Contact;
@@ -34,10 +37,8 @@ type TabKey =
 /** Separadores cujos módulos chegam em fases seguintes: mensagem informativa, sem botões. */
 const PLANNED_TABS: Partial<Record<TabKey, { title: string; phase: number; icon: React.ReactNode }>> = {
   conversas: { title: "Conversas (WhatsApp, Email, Messenger, Instagram)", phase: 6, icon: <MessagesSquare className="h-8 w-8" /> },
-  tarefas: { title: "Tarefas", phase: 3, icon: <CheckSquare className="h-8 w-8" /> },
-  reunioes: { title: "Reuniões", phase: 3, icon: <CalendarClock className="h-8 w-8" /> },
-  documentos: { title: "Documentos", phase: 3, icon: <Files className="h-8 w-8" /> },
-  propostas: { title: "Propostas", phase: 3, icon: <FileText className="h-8 w-8" /> },
+  documentos: { title: "Documentos", phase: 4, icon: <Files className="h-8 w-8" /> },
+  propostas: { title: "Propostas", phase: 4, icon: <FileText className="h-8 w-8" /> },
 };
 
 const HISTORY_LABEL: Record<string, string> = {
@@ -48,6 +49,10 @@ const HISTORY_LABEL: Record<string, string> = {
   updated: "Oportunidade atualizada",
   lead_updated: "Lead atualizada",
   contact_updated: "Contacto atualizado",
+  task_created: "Tarefa criada",
+  task_completed: "Tarefa concluída",
+  meeting_scheduled: "Reunião agendada",
+  meeting_status: "Reunião atualizada",
 };
 
 const toLocalInput = (iso: string | null) => {
@@ -68,6 +73,14 @@ function describe(h: HistoryItem) {
       return String(d.text ?? "");
     case "created":
       return `Fase inicial: ${d.stage ?? "—"}`;
+    case "task_created":
+      return `${d.title}${d.due_at ? ` · até ${fmtDateTime(String(d.due_at))}` : ""}`;
+    case "task_completed":
+      return String(d.title ?? "");
+    case "meeting_scheduled":
+      return `${d.title} · ${fmtDateTime(String(d.starts_at))}`;
+    case "meeting_status":
+      return `${d.title}: ${MEETING_STATUS_LABELS[d.from as MeetingStatus] ?? d.from} → ${MEETING_STATUS_LABELS[d.to as MeetingStatus] ?? d.to}`;
     case "updated":
       return Object.keys(d).join(", ");
     default:
@@ -333,6 +346,14 @@ export function ContactDrawer({ contactId, onClose }: { contactId: string | null
                 {data.opportunities.length === 0 && <Empty title="Sem oportunidades" />}
                 {data.opportunities.map((o) => <OpportunityEditor key={`${o.id}-${o.version}`} o={o} onSaved={() => refetch()} />)}
               </div>
+            )}
+            {(tab === "tarefas" || tab === "reunioes") && (
+              <ContactAgenda
+                kind={tab === "tarefas" ? "tasks" : "meetings"}
+                contactId={c.id}
+                contactName={c.full_name}
+                opportunityId={data.opportunities.find((o) => o.status === "open")?.id ?? null}
+              />
             )}
             {PLANNED_TABS[tab] && (
               <Empty title={`${PLANNED_TABS[tab]!.title} — disponível na Fase ${PLANNED_TABS[tab]!.phase}`} icon={PLANNED_TABS[tab]!.icon}>

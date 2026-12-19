@@ -35,11 +35,22 @@ Legenda: [x] concluído e testado · [ ] por fazer · (Fn) fase prevista
 - [x] Kanban: vistas Tabela e Calendário, permissões por funil, responsável automático por coluna, campos personalizados nos cartões
 - [x] Testes: 13 testes novos (isolamento RLS das novas tabelas, validação, fórmulas, permissões, importação/exportação)
 
+## Fase 3 — Dashboard comercial, indicadores, gráficos, filtros e relatórios ✅
+- [x] Tarefas (tarefa, chamada, email, lembrete) com prioridade, responsável, ligação a contacto/oportunidade, recorrência diária/semanal/mensal e filtros (em atraso, hoje, semana)
+- [x] Reuniões com estado (agendada, realizada, cancelada, falta), resultado e exportação .ics (Google Calendar/Outlook)
+- [x] Calendário com vistas Diária, Semanal, Mensal e Agenda (hora de Lisboa)
+- [x] Separadores Tarefas e Reuniões da ficha da lead; histórico regista tarefas e reuniões
+- [x] Construtor de relatórios: indicadores, gráficos, tabelas, comentários, logótipo, vários clientes, comparação de períodos, templates guardados; exportação PDF, Excel e CSV
+- [x] Objetivos (empresa ou comercial; mês/trimestre/ano) com progresso calculado a partir do CRM
+- [x] Comparação de períodos (anterior, homólogo ou personalizado), Rentabilidade por campanha/origem, página Vendas
+- [x] Dashboard: filtro por estado da lead, KPI de reuniões a partir das reuniões registadas, reuniões realizadas, tarefas em atraso, widgets de objetivos, agenda e distribuição de oportunidades
+- [x] Testes: 12 testes novos de backend (RLS das 4 novas tabelas, permissões, recorrência com mudança de hora, .ics, exportações, logótipos inválidos, relatórios multicliente) + teste E2E no browser
+
 ## Próximos passos
-- [ ] (F3) Tipo de campo "Ficheiros" (com o módulo Documentos e armazenamento seguro de anexos)
-- [ ] (F3) Tarefas, reuniões, calendário (vistas diária/semanal/mensal/agenda); separadores Tarefas/Reuniões/Documentos/Propostas da ficha
+- [ ] (F4) Propostas, Documentos e tipo de campo "Ficheiros" (armazenamento seguro de anexos); separadores Documentos/Propostas da ficha
+- [ ] (F4) Sincronização com Google Calendar e Outlook (conectores criados, pendentes de credenciais OAuth)
 - [ ] (F8) Automações por coluna e alertas configuráveis
-- [ ] (F3) Construtor de relatórios, exportação PDF/Excel/CSV
+- [ ] (F8) Envio agendado de relatórios por email (precisa de workers e envio autorizado de emails)
 - [ ] (F4) Script de tracking (GTM + consentimento), API do Rafael para mover cartões/criar tarefas/pausar respostas
 - [ ] (F4) Google Ads Offline Conversions e Meta CAPI em modo de teste
 - [ ] (F5) Conectores GA4, Google Ads (MCC, leitura), Meta, Search Console, GBP + alertas

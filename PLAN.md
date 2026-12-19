@@ -28,11 +28,14 @@ leads, comunicações, vendas, resultados de marketing digital e agentes de IA, 
 Fase 2: `companies` (contas B2B, `contacts.company_id`), `custom_fields` (definições; valores em `custom` JSONB nos
 contactos, empresas e oportunidades), `pipelines.allowed_user_ids`, `stages.default_owner_id`.
 
+Fase 3: `tasks` (com recorrência), `meetings`, `report_templates` (configuração JSONB + logótipo), `goals`. Todas com
+`tenant_id` e política RLS (migração `0004`).
+
 ## Fases
 1. **Arquitetura, Docker, base de dados, autenticação, multiempresa, identidade visual e navegação** — concluída.
 2. **Leads, contactos, empresas, campos personalizados e Kanban totalmente editável** — concluída (tipo de campo "Ficheiros" passa para a Fase 3 com Documentos; automações por coluna na Fase 8).
-3. Dashboard comercial, indicadores, gráficos, filtros e relatórios — dashboard concluído; exportação CSV/Excel de listas concluída; faltam relatórios, calendário, tarefas.
-4. Webhooks, formulários, tracking, UTMs e integração com Rafael — webhooks e receção do Rafael concluídos; faltam script de tracking, ações do Rafael sobre o CRM, Google Ads Offline Conversions e Meta CAPI (modo de teste).
+3. **Dashboard comercial, indicadores, gráficos, filtros e relatórios** — concluída (tarefas, reuniões, calendário, relatórios PDF/Excel/CSV, objetivos, comparação, rentabilidade). Propostas, Documentos e campo "Ficheiros" passam para a Fase 4; envio agendado de relatórios para a Fase 8.
+4. Webhooks, formulários, tracking, UTMs e integração com Rafael (+ Propostas, Documentos, sincronização de calendários) — webhooks e receção do Rafael concluídos; faltam script de tracking, ações do Rafael sobre o CRM, Google Ads Offline Conversions e Meta CAPI (modo de teste).
 5. Google Analytics, Google Ads, Meta Ads, Search Console, Google Business Profile.
 6. WhatsApp, Messenger, Instagram, Email e caixa de entrada omnicanal.
 7. Infinity Response (após documentação oficial), newsletters (Brevo, Mailchimp, Klaviyo), Windsor.ai.

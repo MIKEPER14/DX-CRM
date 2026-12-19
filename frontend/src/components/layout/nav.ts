@@ -28,6 +28,8 @@ import {
   Sparkles,
   Star,
   Target,
+  GitCompare,
+  Coins,
   TrendingUp,
   UserRound,
   Users,
@@ -55,7 +57,7 @@ export const NAV: NavSection[] = [
     items: [
       { label: "Dashboard", to: "/", icon: LayoutDashboard },
       { label: "Centro de notificações", to: "/m/notificacoes", icon: Bell, phase: 8 },
-      { label: "Calendário", to: "/m/calendario", icon: CalendarDays, phase: 3 },
+      { label: "Calendário", to: "/calendario", icon: CalendarDays },
     ],
   },
   {
@@ -66,9 +68,9 @@ export const NAV: NavSection[] = [
       { label: "Empresas", to: "/empresas", icon: Building2 },
       { label: "Funil Comercial", to: "/funil", icon: Columns3 },
       { label: "Oportunidades", to: "/oportunidades", icon: Briefcase },
-      { label: "Propostas", to: "/m/propostas", icon: FileText, phase: 3 },
-      { label: "Vendas", to: "/m/vendas", icon: ShoppingCart, phase: 3 },
-      { label: "Tarefas", to: "/m/tarefas", icon: CheckSquare, phase: 3 },
+      { label: "Propostas", to: "/m/propostas", icon: FileText, phase: 4 },
+      { label: "Vendas", to: "/vendas", icon: ShoppingCart },
+      { label: "Tarefas", to: "/tarefas", icon: CheckSquare },
     ],
   },
   {
@@ -114,7 +116,10 @@ export const NAV: NavSection[] = [
   {
     title: "Business Intelligence",
     items: [
-      { label: "Relatórios", to: "/m/relatorios", icon: FileText, phase: 3 },
+      { label: "Relatórios", to: "/relatorios", icon: FileText },
+      { label: "Comparação de períodos", to: "/comparacao", icon: GitCompare },
+      { label: "Objetivos", to: "/objetivos", icon: Target },
+      { label: "Rentabilidade", to: "/rentabilidade", icon: Coins },
       { label: "Monitorização de KPI", to: "/m/kpi", icon: TrendingUp, phase: 9 },
     ],
   },

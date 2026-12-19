@@ -1,4 +1,4 @@
-# Manual de utilização — DX-CRM (Fases 1 e 2)
+# Manual de utilização — DX-CRM (Fases 1 a 3)
 
 ## Entrar
 
@@ -30,6 +30,8 @@ demonstração aparecem com a faixa **DEMONSTRAÇÃO**.
 - Os indicadores de marketing (investimento, CPL, CPA, ROAS) só aparecem quando existem dados de investimento.
   Sem dados, a aplicação diz "Sem dados" — nunca inventa valores.
 - **Editar layout**: arraste os widgets, remova-os ou adicione outros; pode guardar vários dashboards.
+- Filtro **Estado da lead** e novos widgets: Objetivos, Agenda (próximas reuniões e tarefas) e Distribuição de oportunidades.
+  O indicador Reuniões conta as reuniões registadas no período (exceto canceladas).
 
 ## Leads
 
@@ -86,6 +88,36 @@ funil e podem ser mostrados nos cartões do Kanban.
 Em **Automação → Webhooks** (administradores) crie um endpoint para cada formulário ou fonte, escolha o funil e
 a coluna de entrada, etiquetas e distribuição rotativa por comerciais. Use **Testar** para validar um payload
 sem criar registos. Detalhes em [integracoes.md](integracoes.md).
+
+## Tarefas
+
+Menu **Tarefas**: crie tarefas, chamadas, emails ou lembretes com prioridade, data limite (hora de Lisboa),
+responsável e ligação a um contacto/oportunidade. Use os filtros Em atraso, Hoje e Esta semana. Uma tarefa com
+**Repetir** (diária, semanal, mensal) cria a próxima ocorrência quando é concluída. Os comerciais só veem as suas
+tarefas e as das suas oportunidades.
+
+## Calendário e reuniões
+
+Menu **Calendário**: vistas Dia, Semana, Mês e Agenda, com reuniões e (opcionalmente) tarefas. Clique numa hora
+livre para agendar. Cada reunião tem estado (agendada, realizada, cancelada, falta) e resultado, e pode ser
+descarregada em **.ics** para importar no Google Calendar ou Outlook. A sincronização automática com esses
+calendários está pendente de credenciais (Integrações). Na ficha da lead, os separadores Tarefas e Reuniões
+mostram e criam registos desse contacto.
+
+## Relatórios
+
+Menu **Business Intelligence → Relatórios**: escolha período, comparação, clientes (Gestor de Conta e Super
+Administrador podem juntar vários), filtros e blocos (indicadores, gráficos, tabelas, comentários). Adicione um
+logótipo (PNG/JPEG até 300 KB), **Pré-visualizar** e exporte em **PDF, Excel ou CSV**. Guarde a configuração
+como template para reutilizar ou duplicar. Dados de demonstração são assinalados no PDF.
+
+## Objetivos, Comparação, Rentabilidade e Vendas
+
+- **Objetivos**: metas mensais, trimestrais ou anuais da empresa ou de um comercial (leads, oportunidades,
+  negócios ganhos, receita, reuniões…). O realizado é calculado a partir do CRM. Só administradores criam metas.
+- **Comparação de períodos**: dois períodos lado a lado (anterior, homólogo ou personalizado) com variação.
+- **Rentabilidade**: investimento, leads, ganhos, receita, CPL, CPA e ROAS por campanha ou origem.
+- **Vendas**: negócios ganhos no período, evolução mensal e lista detalhada.
 
 ## Módulos futuros
 
