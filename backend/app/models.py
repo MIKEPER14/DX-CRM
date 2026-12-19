@@ -447,6 +447,112 @@ class CustomField(Base):
     __table_args__ = (UniqueConstraint("tenant_id", "entity", "key", name="uq_custom_field_key"),)
 
 
+class Task(Base):
+    """Tarefa ou lembrete, opcionalmente associado a um contacto e/ou oportunidade."""
+
+    __tablename__ = "tasks"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    title: Mapped[str] = mapped_column(String(200))
+    description: Mapped[str | None] = mapped_column(Text)
+    type: Mapped[str] = mapped_column(String(20), default="tarefa")  # tarefa | chamada | email | lembrete
+    priority: Mapped[str] = mapped_column(String(10), default="media")  # baixa | media | alta
+    status: Mapped[str] = mapped_column(String(20), default="pendente")  # pendente | concluida | cancelada
+    due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    owner_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), index=True
+    )
+    contact_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("contacts.id", ondelete="CASCADE"), index=True
+    )
+    opportunity_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("opportunities.id", ondelete="CASCADE"), index=True
+    )
+    # Recorrência simples: ao concluir, é criada a ocorrência seguinte (até recurrence_until).
+    recurrence: Mapped[str | None] = mapped_column(String(10))  # daily | weekly | monthly
+    recurrence_until: Mapped[date | None] = mapped_column(Date)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    completed_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+    created_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = _created()
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+    __table_args__ = (Index("ix_tasks_tenant_status_due", "tenant_id", "status", "due_at"),)
+
+
+class Meeting(Base):
+    __tablename__ = "meetings"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    title: Mapped[str] = mapped_column(String(200))
+    description: Mapped[str | None] = mapped_column(Text)
+    location: Mapped[str | None] = mapped_column(String(300))
+    meeting_url: Mapped[str | None] = mapped_column(String(500))
+    starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    ends_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    status: Mapped[str] = mapped_column(String(20), default="agendada")  # agendada | realizada | cancelada | falta
+    outcome: Mapped[str | None] = mapped_column(Text)
+    owner_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), index=True
+    )
+    contact_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("contacts.id", ondelete="CASCADE"), index=True
+    )
+    opportunity_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("opportunities.id", ondelete="CASCADE"), index=True
+    )
+    created_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = _created()
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+    __table_args__ = (Index("ix_meetings_tenant_starts", "tenant_id", "starts_at"),)
+
+
+class ReportTemplate(Base):
+    """Template de relatório: blocos (indicadores, gráficos, tabelas, comentários), período e logótipo."""
+
+    __tablename__ = "report_templates"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    name: Mapped[str] = mapped_column(String(160))
+    description: Mapped[str | None] = mapped_column(String(500))
+    config: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
+    logo: Mapped[str | None] = mapped_column(Text)  # data URL PNG/JPEG validado (máx. 300 KB)
+    created_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = _created()
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class Goal(Base):
+    """Objetivo comercial (por empresa ou por comercial) num mês, trimestre ou ano."""
+
+    __tablename__ = "goals"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    metric: Mapped[str] = mapped_column(String(40))
+    period_type: Mapped[str] = mapped_column(String(10))  # month | quarter | year
+    period_start: Mapped[date] = mapped_column(Date)
+    target: Mapped[Decimal] = mapped_column(Numeric(14, 2))
+    owner_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE")
+    )
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = _created()
+
+    __table_args__ = (Index("ix_goals_tenant_period", "tenant_id", "period_start"),)
+
+
 class Dashboard(Base):
     __tablename__ = "dashboards"
     id: Mapped[uuid.UUID] = _uuid_pk()
@@ -476,6 +582,10 @@ class AuditLog(Base):
 
 # Tabelas isoladas por empresa através de RLS (coluna tenant_id).
 RLS_TABLES = [
+    "tasks",
+    "meetings",
+    "report_templates",
+    "goals",
     "companies",
     "custom_fields",
     "contacts",

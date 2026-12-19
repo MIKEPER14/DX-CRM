@@ -8,6 +8,7 @@ import random
 import unicodedata
 import uuid
 from datetime import UTC, datetime, timedelta
+from zoneinfo import ZoneInfo
 from decimal import Decimal
 
 from sqlalchemy import delete, select
@@ -17,14 +18,18 @@ from ..audit import activity
 from ..models import (
     Contact,
     CustomField,
+    Goal,
     Lead,
     LeadStatus,
     MarketingMetric,
+    Meeting,
     Milestone,
     Opportunity,
     OppStatus,
+    ReportTemplate,
     Role,
     StageKind,
+    Task,
     Tenant,
     User,
     UserTenantAccess,
@@ -229,6 +234,7 @@ def seed_demo(db: Session, password: str, seed: int = 42) -> dict:
     plan = [(x, "open") for x in open_leads] + [(x, "won") for x in closed_leads[:20]] + \
         [(x, "lost") for x in closed_leads[20:35]]
     candidates = [x for x, _ in plan]
+    seeded: list[tuple] = []
     for lead, outcome in plan:
         t_id = lead.tenant_id
         p = pipelines[t_id]
@@ -285,6 +291,7 @@ def seed_demo(db: Session, password: str, seed: int = 42) -> dict:
         db.add(o)
         db.flush()
         lead.opportunity_id = o.id
+        seeded.append((o, contact, owner, steps, outcome))
         lead.owner_id = o.owner_id
         lead.status = {"won": LeadStatus.convertida, "lost": LeadStatus.perdida}.get(
             outcome, LeadStatus.qualificada if (target.milestone and target.position >= 4) else
@@ -345,6 +352,8 @@ def seed_demo(db: Session, password: str, seed: int = 42) -> dict:
         if rng.random() < 0.6:
             contact.custom = {"como_conheceu": rng.choice(["Google", "Redes sociais", "Recomendação", "Evento"])}
 
+    _seed_agenda_and_bi(db, tenants, users_by_tenant, seeded, now, random.Random(seed + 3))
+
     # Um webhook de exemplo por empresa.
     for t in tenants:
         p = pipelines[t.id]
@@ -354,3 +363,98 @@ def seed_demo(db: Session, password: str, seed: int = 42) -> dict:
                        default_tags=["website"], is_demo=True))
     db.flush()
     return {"tenants": len(tenants), "users": created_users, "leads": len(leads), "opportunities": len(candidates)}
+
+
+DEMO_REPORT = {
+    "period": {"preset": "prev_month"},
+    "compare": "previous",
+    "filters": {},
+    "blocks": [
+        {"type": "kpis", "title": "Resultados comerciais",
+         "keys": ["new_leads", "qualified_leads", "meetings", "won_deals", "conversion_rate", "revenue", "forecast"]},
+        {"type": "kpis", "title": "Marketing",
+         "keys": ["marketing.spend", "marketing.cpl", "marketing.cpa", "marketing.roas", "marketing.platform_roas"]},
+        {"type": "chart", "chart": "leads_daily"},
+        {"type": "chart", "chart": "leads_by_source"},
+        {"type": "table", "table": "profitability"},
+        {"type": "table", "table": "goals"},
+        {"type": "text", "title": "Comentários da Digital Xperience",
+         "text": "Exemplo de comentário (dados de demonstração). Escreva aqui a análise do mês e as próximas ações."},
+    ],
+}
+
+
+def _seed_agenda_and_bi(db: Session, tenants, users_by_tenant, seeded, now: datetime, rng: random.Random) -> None:
+    """Reuniões, tarefas, objetivos e um template de relatório de demonstração (gerador separado)."""
+    lisbon = ZoneInfo("Europe/Lisbon")
+
+    def at_local(d: datetime, hour: int, minute: int = 0) -> datetime:
+        loc = d.astimezone(lisbon)
+        return loc.replace(hour=hour, minute=minute, second=0, microsecond=0)
+
+    for o, contact, owner, steps, outcome in seeded:
+        owner_id = owner.id if owner else None
+        meeting_step = next((st for st in steps if st[1].milestone == Milestone.meeting), None)
+        if meeting_step:
+            when = meeting_step[2]
+            start = at_local(when + timedelta(days=rng.randint(1, 4)), rng.choice([10, 11, 14, 15, 16]),
+                             rng.choice([0, 30]))
+            if outcome != "open":
+                start = min(start, at_local(now - timedelta(days=2), 10))
+            past = start < now
+            status = (rng.choices(["realizada", "falta", "cancelada"], [80, 10, 10])[0] if past else "agendada")
+            db.add(Meeting(
+                tenant_id=o.tenant_id, title=f"Reunião com {contact.full_name}", starts_at=start,
+                ends_at=start + timedelta(minutes=rng.choice([30, 45, 60])),
+                location=rng.choice(["Videochamada", "Escritório do cliente", "Instalações"]),
+                meeting_url="https://meet.example/demo" if rng.random() < 0.5 else None,
+                status=status, outcome="Reunião de demonstração." if status == "realizada" else None,
+                owner_id=owner_id, contact_id=contact.id, opportunity_id=o.id, created_by=owner_id,
+                created_at=when, is_demo=True))
+        elif outcome == "open" and rng.random() < 0.25:
+            start = at_local(now + timedelta(days=rng.randint(0, 12)), rng.choice([9, 10, 11, 14, 15, 16, 17]),
+                             rng.choice([0, 30]))
+            db.add(Meeting(
+                tenant_id=o.tenant_id, title=f"Apresentação de proposta · {contact.full_name}", starts_at=start,
+                ends_at=start + timedelta(minutes=45), location="Videochamada", status="agendada",
+                owner_id=owner_id, contact_id=contact.id, opportunity_id=o.id, created_by=owner_id,
+                created_at=now - timedelta(days=rng.randint(0, 6)), is_demo=True))
+        if outcome == "open":
+            if o.next_action:
+                kind = {"Ligar ao cliente": "chamada", "Enviar proposta": "email"}.get(o.next_action, "tarefa")
+                db.add(Task(
+                    tenant_id=o.tenant_id, title=o.next_action, type=kind, priority=o.priority or "media",
+                    due_at=o.next_action_at, owner_id=owner_id, contact_id=contact.id, opportunity_id=o.id,
+                    created_by=owner_id, status="pendente", created_at=now - timedelta(days=rng.randint(1, 8)),
+                    is_demo=True))
+            if rng.random() < 0.4:
+                done = now - timedelta(days=rng.uniform(1, 15))
+                db.add(Task(
+                    tenant_id=o.tenant_id, title=rng.choice(["Primeiro contacto telefónico", "Enviar apresentação"]),
+                    type="chamada", priority="media", due_at=done, owner_id=owner_id, contact_id=contact.id,
+                    opportunity_id=o.id, created_by=owner_id, status="concluida", completed_at=done,
+                    completed_by=owner_id, created_at=done - timedelta(days=1), is_demo=True))
+
+    month_start = now.astimezone(lisbon).date().replace(day=1)
+    for t in tenants:
+        users = users_by_tenant[t.id]
+        admin = users[0]
+        nxt = at_local(now + timedelta(days=(7 - now.astimezone(lisbon).weekday()) % 7 or 7), 9)
+        db.add(Task(tenant_id=t.id, title="Rever o funil comercial da semana", type="lembrete", priority="media",
+                    due_at=nxt, recurrence="weekly", owner_id=admin.id, created_by=admin.id, status="pendente",
+                    is_demo=True))
+        db.add_all([
+            Goal(tenant_id=t.id, metric="new_leads", period_type="month", period_start=month_start,
+                 target=Decimal(rng.choice([30, 40, 50])), is_demo=True),
+            Goal(tenant_id=t.id, metric="won_deals", period_type="month", period_start=month_start,
+                 target=Decimal(rng.choice([4, 5, 6])), is_demo=True),
+            Goal(tenant_id=t.id, metric="revenue", period_type="month", period_start=month_start,
+                 target=Decimal(rng.choice([15000, 20000, 30000])), is_demo=True),
+        ])
+        for u in users:
+            if u.role == Role.sales:
+                db.add(Goal(tenant_id=t.id, metric="won_deals", period_type="month", period_start=month_start,
+                            target=Decimal(3), owner_id=u.id, is_demo=True))
+        db.add(ReportTemplate(tenant_id=t.id, name="Relatório mensal de desempenho (demo)",
+                              description="Indicadores comerciais e de marketing do mês anterior.",
+                              config=DEMO_REPORT, created_by=admin.id, is_demo=True))

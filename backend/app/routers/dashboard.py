@@ -15,14 +15,17 @@ from ..models import (
     Lead,
     LeadStatus,
     MarketingMetric,
+    Meeting,
     Opportunity,
     OppStatus,
     Pipeline,
     Role,
     Stage,
+    Task,
     User,
 )
 from ..services import metrics as m
+from ..services.access import can_use_pipeline, filter_opportunities, filter_pipelines
 
 router = APIRouter(prefix="/dashboard", tags=["Dashboard"])
 
@@ -43,8 +46,9 @@ def _local_day(col):
 
 
 class Filters:
-    def __init__(self, ctx: Ctx, source, campaign, owner_id, pipeline_id, platform):
+    def __init__(self, ctx: Ctx, source, campaign, owner_id, pipeline_id, platform, status=None):
         self.ctx = ctx
+        self.status = status
         self.source = source
         self.campaign = campaign
         self.owner_id = uuid.UUID(owner_id) if owner_id else None
@@ -62,6 +66,8 @@ class Filters:
             q = q.where(Lead.campaign == self.campaign)
         if self.owner_id:
             q = q.where(Lead.owner_id == self.owner_id)
+        if self.status:
+            q = q.where(Lead.status == self.status)
         return q
 
     def opps(self, q):
@@ -77,6 +83,26 @@ class Filters:
             q = q.where(Opportunity.owner_id == self.owner_id)
         if self.pipeline_id:
             q = q.where(Opportunity.pipeline_id == self.pipeline_id)
+        return filter_opportunities(self.ctx, q)
+
+    def meetings(self, q):
+        if self.ctx.active_tenant_id:
+            q = q.where(Meeting.tenant_id == self.ctx.active_tenant_id)
+        if self.ctx.user.role == Role.sales:
+            q = q.where(or_(Meeting.owner_id == self.ctx.user.id, Meeting.owner_id.is_(None),
+                            Meeting.created_by == self.ctx.user.id))
+        if self.owner_id:
+            q = q.where(Meeting.owner_id == self.owner_id)
+        return q
+
+    def tasks(self, q):
+        if self.ctx.active_tenant_id:
+            q = q.where(Task.tenant_id == self.ctx.active_tenant_id)
+        if self.ctx.user.role == Role.sales:
+            q = q.where(or_(Task.owner_id == self.ctx.user.id, Task.owner_id.is_(None),
+                            Task.created_by == self.ctx.user.id))
+        if self.owner_id:
+            q = q.where(Task.owner_id == self.owner_id)
         return q
 
     def mkt(self, q):
@@ -165,7 +191,10 @@ def _kpis(f: Filters, start: datetime, end: datetime) -> dict:
         "to_contact_leads": to_contact,
         "qualified_leads": qualified,
         "lost_leads": lost_leads,
-        "meetings": milestone_count("meeting"),
+        "meetings": db.scalar(f.meetings(select(func.count(Meeting.id)).where(
+            Meeting.created_at >= start, Meeting.created_at < end, Meeting.status != "cancelada"))) or 0,
+        "meetings_held": db.scalar(f.meetings(select(func.count(Meeting.id)).where(
+            Meeting.starts_at >= start, Meeting.starts_at < end, Meeting.status == "realizada"))) or 0,
         "proposals": milestone_count("proposal"),
         "won_deals": won,
         "lost_deals": lost,
@@ -175,6 +204,8 @@ def _kpis(f: Filters, start: datetime, end: datetime) -> dict:
         "revenue": float(revenue),
         "pipeline_value": float(pipeline_value),
         "forecast": round(float(forecast), 2),
+        "tasks_overdue": db.scalar(f.tasks(select(func.count(Task.id)).where(
+            Task.status == "pendente", Task.due_at < datetime.now(_tz())))) or 0,
     }
     if rows:
         out["marketing"] = {
@@ -214,19 +245,27 @@ def _deltas(cur: dict, prev: dict) -> dict:
 def summary(
     date_from: date,
     date_to: date,
-    compare: str = Query("previous", pattern="^(previous|yoy|none)$"),
+    compare: str = Query("previous", pattern="^(previous|yoy|custom|none)$"),
     source: str | None = None,
     campaign: str | None = None,
     owner_id: str | None = None,
     pipeline_id: uuid.UUID | None = None,
     platform: str | None = None,
+    status: LeadStatus | None = None,
+    compare_from: date | None = None,
+    compare_to: date | None = None,
     ctx: Ctx = Depends(get_ctx),
 ):
+    return build_summary(ctx, date_from, date_to, compare, Filters(ctx, source, campaign, owner_id, pipeline_id,
+                                                                   platform, status), compare_from, compare_to)
+
+
+def build_summary(ctx: Ctx, date_from: date, date_to: date, compare: str, f: Filters,
+                  compare_from: date | None = None, compare_to: date | None = None) -> dict:
     if date_to < date_from:
         raise HTTPException(422, "A data final tem de ser igual ou posterior à data inicial.")
     if (date_to - date_from).days > 1100:
         raise HTTPException(422, "Período demasiado longo (máximo 3 anos).")
-    f = Filters(ctx, source, campaign, owner_id, pipeline_id, platform)
     start, end = _bounds(date_from, date_to)
     current = _kpis(f, start, end)
     result = {"period": {"from": date_from.isoformat(), "to": date_to.isoformat()}, "kpis": current}
@@ -234,6 +273,12 @@ def summary(
         days = (date_to - date_from).days + 1
         if compare == "previous":
             p_from, p_to = date_from - timedelta(days=days), date_from - timedelta(days=1)
+        elif compare == "custom":
+            if not compare_from or not compare_to or compare_to < compare_from:
+                raise HTTPException(422, "Indique um período de comparação válido.")
+            if (compare_to - compare_from).days > 1100:
+                raise HTTPException(422, "Período de comparação demasiado longo (máximo 3 anos).")
+            p_from, p_to = compare_from, compare_to
         else:
             p_from, p_to = date_from.replace(year=date_from.year - 1), date_to.replace(year=date_to.year - 1) \
                 if not (date_to.month == 2 and date_to.day == 29) else date_to.replace(year=date_to.year - 1, day=28)
@@ -253,10 +298,17 @@ def charts(
     owner_id: str | None = None,
     pipeline_id: uuid.UUID | None = None,
     platform: str | None = None,
+    status: LeadStatus | None = None,
     ctx: Ctx = Depends(get_ctx),
 ):
+    if date_to < date_from or (date_to - date_from).days > 1100:
+        raise HTTPException(422, "Período inválido.")
+    return build_charts(ctx, date_from, date_to, Filters(ctx, source, campaign, owner_id, pipeline_id, platform, status),
+                        pipeline_id)
+
+
+def build_charts(ctx: Ctx, date_from: date, date_to: date, f: Filters, pipeline_id: uuid.UUID | None = None) -> dict:
     db = ctx.db
-    f = Filters(ctx, source, campaign, owner_id, pipeline_id, platform)
     start, end = _bounds(date_from, date_to)
     day = _local_day(Lead.received_at)
     leads_daily = db.execute(
@@ -315,11 +367,16 @@ def charts(
     # Funil: oportunidades atuais por fase do funil selecionado (ou principal).
     pid = pipeline_id
     if not pid:
-        q = select(Pipeline.id).where(Pipeline.archived.is_(False)).order_by(Pipeline.is_default.desc())
+        q = filter_pipelines(ctx, select(Pipeline.id).where(Pipeline.archived.is_(False))
+                             .order_by(Pipeline.is_default.desc()))
         if ctx.active_tenant_id:
             q = q.where(Pipeline.tenant_id == ctx.active_tenant_id)
         pid = db.scalar(q.limit(1)) if ctx.active_tenant_id else None
     funnel = []
+    if pid and pipeline_id:
+        p = db.get(Pipeline, pid)
+        if not p or not can_use_pipeline(ctx, p):
+            pid = None
     if pid:
         stages = db.execute(
             select(Stage.id, Stage.name, Stage.color)
@@ -381,7 +438,15 @@ def charts(
         for p, s, i, c, cv in platforms
     ]
 
+    dist = db.execute(
+        f.opps(select(Opportunity.source, func.count(), func.coalesce(func.sum(Opportunity.value), 0))
+               .where(Opportunity.status == OppStatus.open)).group_by(Opportunity.source)
+        .order_by(func.coalesce(func.sum(Opportunity.value), 0).desc())
+    ).all()
+    opps_distribution = [{"name": s or "Sem informação", "count": c, "value": float(v)} for s, c, v in dist]
+
     return {
+        "opps_distribution": opps_distribution,
         "leads_daily": leads_daily_out,
         "leads_by_source": group(Lead.source),
         "leads_by_campaign": group(Lead.campaign),
