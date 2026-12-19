@@ -7,10 +7,11 @@
 import secrets
 import sys
 
-from alembic import command
 from alembic.config import Config
 from sqlalchemy import create_engine, func, select, text
 from sqlalchemy.engine import make_url
+
+from alembic import command
 
 from .config import get_settings
 from .db import system_session

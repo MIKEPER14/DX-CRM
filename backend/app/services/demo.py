@@ -7,7 +7,7 @@ pessoas reais (domínios .example e números fictícios).
 import random
 import unicodedata
 import uuid
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 from sqlalchemy import delete, select
@@ -15,6 +15,8 @@ from sqlalchemy.orm import Session
 
 from ..audit import activity
 from ..models import (
+    Contact,
+    CustomField,
     Lead,
     LeadStatus,
     MarketingMetric,
@@ -22,21 +24,28 @@ from ..models import (
     Opportunity,
     OppStatus,
     Role,
-    Stage,
     StageKind,
     Tenant,
     User,
     UserTenantAccess,
     Webhook,
-    Contact,
 )
 from ..security import encrypt, hash_password, random_token
+from .companies import find_or_create_company, link_contact
 from .pipelines import DEFAULT_LOSS_REASONS, create_pipeline
 
 FIRST = ["Ana", "João", "Maria", "Pedro", "Inês", "Rui", "Sofia", "Tiago", "Beatriz", "Miguel", "Catarina", "Nuno",
          "Mariana", "Ricardo", "Joana", "Bruno", "Rita", "André", "Carla", "Filipe", "Helena", "Diogo", "Marta", "Luís"]
 LAST = ["Silva", "Santos", "Ferreira", "Pereira", "Oliveira", "Costa", "Rodrigues", "Martins", "Sousa", "Fernandes",
         "Gonçalves", "Gomes", "Lopes", "Marques", "Alves", "Almeida", "Ribeiro", "Pinto", "Carvalho", "Teixeira"]
+# Empresas fictícias (B2B) por empresa de demonstração: (nome, setor, dimensão)
+COMPANY_NAMES = ["Silva & Filhos Lda.", "Costa Martins Unipessoal", "Ferreira Construções Lda.",
+                 "Pinto & Associados", "Grupo Almeida Demo", "Ribeiro Serviços Lda.", "Lopes Comércio Lda.",
+                 "Teixeira Indústria Demo", "Marques & Gomes Lda.", "Sousa Tecnologia Demo"]
+COMPANY_SECTORS = ["Construção", "Comércio", "Serviços", "Indústria", "Tecnologia", "Restauração"]
+COMPANY_SIZES = ["1-9", "10-49", "50-249", "250+"]
+COMPANY_POOL = [[COMPANY_NAMES[(i * 3 + k) % len(COMPANY_NAMES)] for k in range(4)] for i in range(5)]
+
 CITIES = ["Lisboa", "Porto", "Braga", "Coimbra", "Aveiro", "Faro", "Setúbal", "Leiria", "Viseu", "Évora"]
 
 TENANTS = [
@@ -162,7 +171,7 @@ def seed_demo(db: Session, password: str, seed: int = 42) -> dict:
             contact = Contact(
                 tenant_id=t.id, first_name=fn, last_name=ln, email=f"{slug}@cliente.example",
                 phone=f"+3519{rng.randint(10, 39)}{rng.randint(100000, 999999)}",
-                company_name=rng.choice([None, None, f"{ln} & Filhos Lda.", f"{fn} {ln} Unipessoal"]),
+                company_name=rng.choice([None, None, *COMPANY_POOL[tenants.index(t)]]),
                 location=rng.choice(CITIES), consent_marketing=rng.random() < 0.7, is_demo=True,
             )
             db.add(contact)
@@ -249,6 +258,9 @@ def seed_demo(db: Session, password: str, seed: int = 42) -> dict:
             unread_messages=rng.choice([0, 0, 0, 1, 2]) if outcome == "open" else 0,
         )
         o.created_at = lead.received_at
+        if value and rng.random() < 0.5:
+            months = rng.choice([6, 12, 24])
+            o.custom = {"mensalidade": round(float(value) / months, 2), "duracao_meses": months}
         # Histórico de fases com datas plausíveis.
         t_cursor = lead.received_at
         prev = None
@@ -300,6 +312,36 @@ def seed_demo(db: Session, password: str, seed: int = 42) -> dict:
                 lead.status = LeadStatus.perdida
                 lead.first_contacted_at = lead.received_at + timedelta(hours=rng.uniform(0.5, 48))
                 lead.lost_reason = rng.choice(["Não qualificada", "Sem resposta", "Sem orçamento"])
+
+    # Empresas (B2B) a partir dos nomes dos contactos e campos personalizados de exemplo.
+    for contact, t in contacts:
+        if contact.company_name and not contact.company_id:
+            co = find_or_create_company(db, t.id, contact.company_name, is_demo=True, defaults={
+                "sector": rng.choice(COMPANY_SECTORS), "location": contact.location,
+                "website": "https://" + unicodedata.normalize("NFKD", contact.company_name.split()[0].lower())
+                .encode("ascii", "ignore").decode() + ".example"})
+            if not co.size:
+                co.size = rng.choice(COMPANY_SIZES)
+            link_contact(contact, co)
+    for t in tenants:
+        db.add_all([
+            CustomField(tenant_id=t.id, entity="contact", key="como_conheceu", label="Como nos conheceu",
+                        type="select", options=["Google", "Redes sociais", "Recomendação", "Evento", "Outro"],
+                        position=0, is_demo=True),
+            CustomField(tenant_id=t.id, entity="contact", key="data_nascimento", label="Data de nascimento",
+                        type="date", position=1, hidden=True, is_demo=True),
+            CustomField(tenant_id=t.id, entity="company", key="faturacao_anual", label="Faturação anual",
+                        type="currency", position=0, is_demo=True),
+            CustomField(tenant_id=t.id, entity="opportunity", key="mensalidade", label="Mensalidade",
+                        type="currency", position=0, is_demo=True),
+            CustomField(tenant_id=t.id, entity="opportunity", key="duracao_meses", label="Duração (meses)",
+                        type="number", position=1, is_demo=True),
+            CustomField(tenant_id=t.id, entity="opportunity", key="valor_contrato", label="Valor do contrato",
+                        type="formula", formula="mensalidade * duracao_meses", position=2, is_demo=True),
+        ])
+    for contact, _t in contacts:
+        if rng.random() < 0.6:
+            contact.custom = {"como_conheceu": rng.choice(["Google", "Redes sociais", "Recomendação", "Evento"])}
 
     # Um webhook de exemplo por empresa.
     for t in tenants:

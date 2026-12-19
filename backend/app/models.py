@@ -132,6 +132,36 @@ class UserTenantAccess(Base):
     )
 
 
+class Company(Base):
+    """Empresa (conta B2B) de um cliente: agrupa contactos e oportunidades."""
+
+    __tablename__ = "companies"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    name: Mapped[str] = mapped_column(String(200))
+    nif: Mapped[str | None] = mapped_column(String(20))
+    website: Mapped[str | None] = mapped_column(String(300))
+    email: Mapped[str | None] = mapped_column(String(320))
+    phone: Mapped[str | None] = mapped_column(String(40))
+    sector: Mapped[str | None] = mapped_column(String(120))
+    size: Mapped[str | None] = mapped_column(String(40))
+    location: Mapped[str | None] = mapped_column(String(200))
+    postal_code: Mapped[str | None] = mapped_column(String(20))
+    owner_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), index=True
+    )
+    tags: Mapped[list[str]] = mapped_column(ARRAY(String(60)), default=list, server_default="{}")
+    notes: Mapped[str | None] = mapped_column(Text)
+    custom: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = _created()
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+    __table_args__ = (Index("ix_companies_tenant_name", "tenant_id", "name"),)
+
+
 class Contact(Base):
     __tablename__ = "contacts"
     id: Mapped[uuid.UUID] = _uuid_pk()
@@ -141,6 +171,9 @@ class Contact(Base):
     email: Mapped[str | None] = mapped_column(String(320))
     phone: Mapped[str | None] = mapped_column(String(40))
     whatsapp: Mapped[str | None] = mapped_column(String(40))
+    company_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("companies.id", ondelete="SET NULL"), index=True
+    )
     company_name: Mapped[str | None] = mapped_column(String(200))
     nif: Mapped[str | None] = mapped_column(String(20))
     website: Mapped[str | None] = mapped_column(String(300))
@@ -179,6 +212,9 @@ class Pipeline(Base):
     archived: Mapped[bool] = mapped_column(Boolean, default=False)
     position: Mapped[int] = mapped_column(Integer, default=0)
     card_fields: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
+    # Permissões do funil: lista vazia = todos os utilizadores da empresa; caso contrário só estes
+    # (os administradores veem sempre todos os funis).
+    allowed_user_ids: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
     is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = _created()
 
@@ -203,6 +239,10 @@ class Stage(Base):
     max_days: Mapped[int | None] = mapped_column(Integer)
     required_fields: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
     loss_reasons: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
+    # Responsável atribuído automaticamente a oportunidades sem comercial que entrem nesta fase.
+    default_owner_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
     archived: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = _created()
 
@@ -243,6 +283,7 @@ class Opportunity(Base):
     last_interaction_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     attribution: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
+    custom: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
     ai_qualification: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
     version: Mapped[int] = mapped_column(Integer, default=1)
     is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
@@ -380,6 +421,32 @@ class MarketingMetric(Base):
     __table_args__ = (UniqueConstraint("tenant_id", "day", "platform", "campaign", name="uq_mm_day"),)
 
 
+class CustomField(Base):
+    """Definição de um campo personalizado (contactos, empresas ou oportunidades)."""
+
+    __tablename__ = "custom_fields"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    entity: Mapped[str] = mapped_column(String(20))  # contact | company | opportunity
+    key: Mapped[str] = mapped_column(String(60))
+    label: Mapped[str] = mapped_column(String(120))
+    type: Mapped[str] = mapped_column(String(20))
+    options: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
+    formula: Mapped[str | None] = mapped_column(String(500))
+    required: Mapped[bool] = mapped_column(Boolean, default=False)
+    hidden: Mapped[bool] = mapped_column(Boolean, default=False)
+    archived: Mapped[bool] = mapped_column(Boolean, default=False)
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    # Só para oportunidades: limitar o campo a um funil (vazio = todos os funis).
+    pipeline_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("pipelines.id", ondelete="CASCADE")
+    )
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = _created()
+
+    __table_args__ = (UniqueConstraint("tenant_id", "entity", "key", name="uq_custom_field_key"),)
+
+
 class Dashboard(Base):
     __tablename__ = "dashboards"
     id: Mapped[uuid.UUID] = _uuid_pk()
@@ -409,6 +476,8 @@ class AuditLog(Base):
 
 # Tabelas isoladas por empresa através de RLS (coluna tenant_id).
 RLS_TABLES = [
+    "companies",
+    "custom_fields",
     "contacts",
     "pipelines",
     "stages",

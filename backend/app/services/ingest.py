@@ -18,7 +18,18 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..audit import activity
-from ..models import Contact, Lead, LeadStatus, Opportunity, OppStatus, Pipeline, Stage, StageKind, Webhook
+from ..models import (
+    Contact,
+    Lead,
+    LeadStatus,
+    Opportunity,
+    OppStatus,
+    Pipeline,
+    Stage,
+    StageKind,
+    Webhook,
+)
+from .companies import find_or_create_company, link_contact
 
 ATTRIBUTION_KEYS = [
     "utm_source",
@@ -332,9 +343,14 @@ def ingest_lead(
             if not getattr(contact, k) and data.get(k):
                 setattr(contact, k, data[k])
         contact.tags = list(dict.fromkeys([*(contact.tags or []), *tags]))[:30]
-    for k in ("company_name", "website", "location", "postal_code", "nif", "sector"):
+    for k in ("website", "location", "postal_code", "nif", "sector"):
         if data.get(k) and not getattr(contact, k):
-            setattr(contact, k, data[k][:200])
+            setattr(contact, k, data[k][:20] if k in ("nif", "postal_code") else data[k][:200])
+    if data.get("company_name") and not contact.company_id:
+        company = find_or_create_company(db, tenant_id, data["company_name"], is_demo=is_demo,
+                                         defaults={"website": data.get("website"), "nif": (data.get("nif") or "")[:20],
+                                                   "sector": data.get("sector"), "location": data.get("location")})
+        link_contact(contact, company)
     if channel == "whatsapp" and data.get("phone") and not contact.whatsapp:
         contact.whatsapp = data["phone"]
     if data.get("consent") is not None:

@@ -9,7 +9,15 @@ from sqlalchemy import delete, func, or_, select
 from ..audit import audit
 from ..db import set_rls
 from ..deps import ADMIN_ROLES, Ctx, admin, get_ctx, require_roles
-from ..models import AuditLog, Contact, Opportunity, Role, Tenant, User, UserTenantAccess
+from ..models import (
+    AuditLog,
+    Contact,
+    Opportunity,
+    Role,
+    Tenant,
+    User,
+    UserTenantAccess,
+)
 from ..security import hash_password, validate_password_strength
 from ..services.pipelines import create_pipeline
 from .opportunities import scope_opportunities
