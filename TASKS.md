@@ -55,16 +55,26 @@ Legenda: [x] concluído e testado · [ ] por fazer · (Fn) fase prevista
 - [x] Propostas com numeração anual, linhas, descontos, IVA (0/6/13/23 %), estados, PDF, duplicação; separador Propostas da ficha
 - [x] Documentos (upload seguro: extensões permitidas confirmadas pelo conteúdo, 15 MB, download como anexo) na ficha do contacto, da empresa e da oportunidade; tipo de campo personalizado "Ficheiros"
 - [x] Testes: 6 testes novos de backend (tracking, formulários, API do Rafael, conversões, propostas, documentos, RLS das 10 novas tabelas) + teste E2E no browser
-- [ ] Google Calendar e Outlook: conectores criados, pendentes de credenciais OAuth (passa para a Fase 5)
+- [x] Google Calendar e Outlook: passam para a Fase 5 (concluído aí)
+
+## Fase 5 — Ligações diretas: Google Analytics, Google Ads, Meta, Search Console, Business Profile ✅
+- [x] Ligações OAuth diretas por empresa (Google e Meta), sem intermediários; o Windsor.ai deixa de fazer parte do plano
+- [x] Tokens cifrados (Fernet), `state` de uso único com 10 minutos e PKCE, renovação automática (Google/Microsoft), estado "requer nova autorização" quando a plataforma recusa
+- [x] Descoberta de recursos: propriedades GA4, contas Google Ads (incluindo contas geridas pela MCC configurada), sites do Search Console, fichas do Business Profile, contas de anúncios Meta, páginas do Facebook e contas de Instagram; ficam desativadas até o administrador as escolher
+- [x] Sincronização (manual e automática a cada 6 h, 30 dias): GA4 por canal, Google Ads e Meta Ads por campanha/dia, Search Console (totais e pesquisas), Business Profile (métricas e avaliações), seguidores Facebook/Instagram; registo de sincronizações e erros legíveis
+- [x] Páginas: Marketing Overview, Google Analytics, Google Ads, Meta Ads, Search Console e SEO, Google Business Profile, Facebook e Instagram (sem ligação mostram "não ligado", nunca números inventados; CPL calculado com as leads reais do CRM)
+- [x] Envio real das conversões offline (Google Ads `uploadClickConversions` com partial failure) e Meta Conversions API (token por empresa, código de evento de teste) atrás do modo de produção, com validação do que falta, confirmação, fila, 5 tentativas e resposta guardada
+- [x] Sincronização CRM → Google Calendar / Outlook por comercial, sem convidados (nunca envia convites); reuniões canceladas ou eliminadas saem do calendário
+- [x] Guia `docs/ligacoes-plataformas.md` (Google Cloud, developer token, Business Profile, Meta, Azure)
+- [x] Testes: 9 testes novos com as plataformas simuladas (nenhum pedido real), RLS das 9 novas tabelas + teste E2E no browser
+- [ ] Pendente de credenciais: preencher o `.env` segundo o guia e autorizar as contas de cada cliente
 
 ## Próximos passos
-- [ ] (F5) Sincronização com Google Calendar e Outlook (conectores criados, pendentes de credenciais OAuth)
-- [ ] (F5) Envio real das conversões offline (Google Ads API e Meta CAPI) quando houver credenciais
 - [ ] (F8) Automações por coluna e alertas configuráveis
 - [ ] (F8) Envio agendado de relatórios por email (precisa de workers e envio autorizado de emails)
-- [ ] (F5) Conectores GA4, Google Ads (MCC, leitura), Meta, Search Console, GBP + alertas
+- [ ] (F8) Alertas de marketing (quedas de tráfego, orçamento, CPL) com os workers
 - [ ] (F6) Caixa de entrada omnicanal e WhatsApp Business Cloud API
-- [ ] (F7) Infinity Response (aguarda documentação oficial), Brevo/Mailchimp/Klaviyo, Windsor.ai
+- [ ] (F7) Infinity Response (aguarda documentação oficial), Brevo/Mailchimp/Klaviyo
 - [ ] (F8) Workflows visuais, workers e filas persistentes, notificações
 - [ ] (F9) Assistente Ollama com ferramentas de consulta validadas, RAG, insights
 - [ ] (F10) Publicação do tracking e dos formulários na Internet (PUBLIC_BASE_URL com HTTPS); até lá só funcionam no computador local

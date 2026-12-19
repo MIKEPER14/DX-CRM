@@ -24,6 +24,11 @@ Formulários / Rafael / n8n ──► POST /api/v1/hooks/{id}  (token por webhoo
 | `services/ingest.py` | normalização e receção de leads |
 | `services/metrics.py` | fórmulas (CPL, CPA, ROAS, conversão, CAC, CTR, CPC, CPM) com divisão segura |
 | `services/demo.py` | criação e remoção dos dados de demonstração |
+| `services/platform_http.py` | cliente HTTP comum às APIs oficiais (erros legíveis; os testes substituem o transporte) |
+| `services/oauth.py` | OAuth 2.0 Google/Meta/Microsoft: URL com `state` + PKCE, troca e renovação de tokens, revogação |
+| `services/connectors.py` | descoberta de recursos e sincronização (GA4, Google Ads, Meta Ads, Search Console, Business Profile, seguidores) |
+| `services/calendar_sync.py` | reuniões CRM → Google Calendar / Outlook (sem convidados) |
+| `services/scheduler.py` | ciclo em segundo plano (sincronização, calendários, envio de conversões) com bloqueio no Redis |
 | `cli.py` | `bootstrap` (role da app, migrações, permissões, Super Admin), `seed-demo`, `remove-demo` |
 
 ## Modelo de dados
@@ -47,6 +52,12 @@ Formulários / Rafael / n8n ──► POST /api/v1/hooks/{id}  (token por webhoo
   (pausa quando um comercial assume), **ConversionSettings** / **ConversionEvent** (único por empresa +
   plataforma + chave de deduplicação), **Proposal** (linhas JSONB, totais em `Decimal`), **Document** (metadados;
   o ficheiro fica em `UPLOADS_DIR/<empresa>/<uuid>`). Migração `0005`.
+- **IntegrationConnection** (ligação OAuth por empresa; marketing ou calendário pessoal; tokens cifrados),
+  **IntegrationAsset** (recurso descoberto, ativado pelo administrador), **SyncRun** (registo), **OAuthState**
+  (`state` de uso único, 10 min, verificador PKCE), **AnalyticsDaily**, **SearchConsoleDaily**,
+  **BusinessMetricDaily**, **BusinessReview**, **SocialDaily**; `MarketingMetric` ganha `account_id`,
+  `campaign_id` e `asset_id` (único por empresa + dia + plataforma + conta + campanha); `Meeting.external_refs`;
+  envio das conversões (`attempts`, `sent_at`, `response`). Migração `0006`, todas com RLS.
 
 ## Isolamento multiempresa
 

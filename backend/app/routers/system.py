@@ -12,7 +12,8 @@ from ..services import demo
 
 router = APIRouter(tags=["Sistema"])
 
-# Estado honesto de cada conector. Nenhum está ligado nesta versão: dependem de credenciais externas.
+# Catálogo de conectores. O estado das ligações diretas (Fase 5) é calculado: "pending" enquanto faltarem as
+# credenciais da aplicação no .env, "available" quando a empresa as pode ligar e "connected" quando já ligou.
 INTEGRATIONS = [
     {"key": "webhooks", "name": "Webhooks personalizados", "category": "Captação de leads", "phase": 1,
      "status": "available", "description": "Receção de leads de websites, WordPress, Elementor, CF7, n8n, Zapier."},
@@ -24,39 +25,39 @@ INTEGRATIONS = [
      "última origem. Compatível com GTM e Google Consent Mode."},
     {"key": "forms", "name": "Formulários DX", "category": "Captação de leads", "phase": 4, "status": "available",
      "description": "Formulários alojados no CRM, incorporáveis por iframe, com consentimento e anti-spam."},
-    {"key": "google_ads_conversions", "name": "Google Ads — conversões offline", "category": "Conversões", "phase": 4,
-     "status": "pending", "description": "Eventos de lead qualificada e venda preparados e validados em modo de teste. "
-     "Envio real pendente: requer credenciais do Google Ads (Fase 5)."},
-    {"key": "meta_capi", "name": "Meta Conversions API", "category": "Conversões", "phase": 4, "status": "pending",
-     "description": "Eventos com dados encriptados (SHA-256) e deduplicação, em modo de teste. Envio real pendente: "
-     "requer token da Meta (Fase 5)."},
+    {"key": "google_ads_conversions", "name": "Google Ads — conversões offline", "category": "Conversões", "phase": 5,
+     "provider": "google", "description": "Eventos de lead qualificada e venda enviados por OAuth (conta Google Ads "
+     "ligada), com consentimento e deduplicação. Modo de teste por omissão."},
+    {"key": "meta_capi", "name": "Meta Conversions API", "category": "Conversões", "phase": 5, "provider": "meta",
+     "description": "Eventos com dados encriptados (SHA-256) e deduplicação, enviados com o token da Conversions "
+     "API. Modo de teste por omissão."},
     {"key": "csv", "name": "Importação CSV / Excel", "category": "Captação de leads", "phase": 2,
      "status": "available", "description": "Importação de contactos (com simulação) e exportação em CSV/Excel."},
     {"key": "ics", "name": "Ficheiros de calendário (.ics)", "category": "Calendário", "phase": 3,
      "status": "available", "description": "Cada reunião pode ser descarregada em .ics para Google Calendar, Outlook "
      "ou Apple Calendar."},
-    {"key": "google_calendar", "name": "Google Calendar", "category": "Calendário", "phase": 5, "status": "pending",
-     "description": "Sincronização bidirecional de reuniões. Pendente: requer credenciais OAuth da Google."},
-    {"key": "outlook", "name": "Microsoft Outlook", "category": "Calendário", "phase": 5, "status": "pending",
-     "description": "Sincronização de reuniões via Microsoft Graph. Pendente: requer registo da aplicação no Azure."},
-    {"key": "ga4", "name": "Google Analytics 4", "category": "Marketing", "phase": 5, "status": "planned",
-     "description": "Sessões, utilizadores, canais e conversões via API oficial (OAuth)."},
-    {"key": "google_ads", "name": "Google Ads", "category": "Marketing", "phase": 5, "status": "planned",
-     "description": "Leitura de campanhas através da conta MCC. Conversões offline (com consentimento)."},
+    {"key": "google_calendar", "name": "Google Calendar", "category": "Calendário", "phase": 5,
+     "provider": "google", "description": "Cada comercial liga o seu calendário em Configurações; as reuniões do "
+     "CRM são criadas lá automaticamente (sem convidados, para não enviar convites)."},
+    {"key": "outlook", "name": "Microsoft Outlook", "category": "Calendário", "phase": 5, "provider": "microsoft",
+     "description": "Sincronização das reuniões do CRM com o calendário do Outlook (Microsoft Graph)."},
+    {"key": "ga4", "name": "Google Analytics 4", "category": "Marketing", "phase": 5, "provider": "google",
+     "description": "Sessões, utilizadores, canais, eventos-chave e receita via Google Analytics Data API (OAuth)."},
+    {"key": "google_ads", "name": "Google Ads", "category": "Marketing", "phase": 5, "provider": "google",
+     "description": "Leitura de campanhas (custo, cliques, conversões) através da conta MCC, por OAuth. Só leitura."},
     {"key": "meta_ads", "name": "Meta Ads, Facebook e Instagram", "category": "Marketing", "phase": 5,
-     "status": "planned", "description": "Campanhas, páginas, Lead Ads e Conversions API."},
-    {"key": "search_console", "name": "Google Search Console", "category": "SEO", "phase": 5, "status": "planned",
-     "description": "Cliques, impressões, posições e consultas orgânicas."},
-    {"key": "gbp", "name": "Google Business Profile", "category": "Reputação", "phase": 5, "status": "planned",
-     "description": "Avaliações e interações por localização."},
+     "provider": "meta", "description": "Investimento e resultados das campanhas e seguidores das páginas e contas "
+     "de Instagram. Só leitura."},
+    {"key": "search_console", "name": "Google Search Console", "category": "SEO", "phase": 5, "provider": "google",
+     "description": "Cliques, impressões, posição média e consultas orgânicas."},
+    {"key": "gbp", "name": "Google Business Profile", "category": "Reputação", "phase": 5, "provider": "google",
+     "description": "Visualizações, chamadas, pedidos de direções e avaliações por localização (só leitura)."},
     {"key": "whatsapp", "name": "WhatsApp Business Cloud API", "category": "Comunicações", "phase": 6,
      "status": "planned", "description": "Caixa de entrada omnicanal com templates e janelas de 24h."},
     {"key": "email_mkt", "name": "Brevo, Mailchimp, Klaviyo", "category": "Email marketing", "phase": 7,
      "status": "planned", "description": "Campanhas, listas e exclusões com consentimento."},
     {"key": "infinity", "name": "Infinity Response", "category": "CRM externo", "phase": 7, "status": "planned",
      "description": "Depende da documentação oficial do fornecedor; alternativa por CSV/Webhooks."},
-    {"key": "windsor", "name": "Windsor.ai", "category": "Agregador de marketing", "phase": 7, "status": "planned",
-     "description": "Agregação opcional de dados de várias plataformas."},
     {"key": "ollama", "name": "Ollama (IA local)", "category": "Inteligência Artificial", "phase": 9,
      "status": "planned", "description": "Assistente de análise com ferramentas validadas no backend."},
 ]
@@ -75,9 +76,43 @@ def health():
     return {"status": "ok" if db_ok else "degraded", "database": db_ok, "environment": get_settings().environment}
 
 
-@router.get("/integrations")
-def integrations(ctx: Ctx = Depends(get_ctx)):  # noqa: ARG001
-    return INTEGRATIONS
+GOOGLE_KINDS = {"ga4": "ga4_property", "google_ads": "ads_customer", "search_console": "gsc_site",
+                "gbp": "gbp_location", "meta_ads": "meta_ad_account"}
+
+
+@router.get("/integrations/catalog")
+def integrations(ctx: Ctx = Depends(get_ctx)):
+    from sqlalchemy import select
+
+    from ..models import ConversionSettings, IntegrationAsset, IntegrationConnection
+    from ..services.oauth import google_ads_missing, missing_settings
+
+    q = select(IntegrationAsset.kind).where(IntegrationAsset.enabled.is_(True))
+    cq = select(IntegrationConnection.provider).where(IntegrationConnection.status == "active",
+                                                      IntegrationConnection.purpose == "calendar",
+                                                      IntegrationConnection.user_id == ctx.user.id)
+    sq = select(ConversionSettings)
+    if ctx.active_tenant_id:
+        q = q.where(IntegrationAsset.tenant_id == ctx.active_tenant_id)
+        sq = sq.where(ConversionSettings.tenant_id == ctx.active_tenant_id)
+    kinds = set(ctx.db.scalars(q))
+    calendars = set(ctx.db.scalars(cq))
+    live = any(s.mode == "live" for s in ctx.db.scalars(sq))
+    out = []
+    for item in INTEGRATIONS:
+        item = dict(item)
+        prov = item.pop("provider", None)
+        if prov:
+            missing = missing_settings(prov) + (google_ads_missing() if item["key"] in ("google_ads",
+                                                                                     "google_ads_conversions") else [])
+            connected = (GOOGLE_KINDS.get(item["key"]) in kinds
+                         or (item["key"] == "google_calendar" and "google" in calendars)
+                         or (item["key"] == "outlook" and "microsoft" in calendars)
+                         or (item["key"] in ("google_ads_conversions", "meta_capi") and live))
+            item["status"] = "pending" if missing else ("connected" if connected else "available")
+            item["missing"] = missing
+        out.append(item)
+    return out
 
 
 class DemoIn(BaseModel):

@@ -1,0 +1,116 @@
+"""Agendador simples (thread em segundo plano): sincroniza dados das plataformas, calendários e envia conversões.
+
+Os workers e filas persistentes chegam na Fase 8; até lá este ciclo corre no processo da API, com um bloqueio no
+Redis para que só uma instância execute cada tarefa. Desligar com SCHEDULER_ENABLED=false.
+"""
+from __future__ import annotations
+
+import logging
+import threading
+import time
+from datetime import UTC, datetime, timedelta
+
+from sqlalchemy import or_, select
+
+from ..config import get_settings
+from ..db import new_session, set_rls
+from ..models import IntegrationAsset, IntegrationConnection
+from ..ratelimit import _redis
+
+log = logging.getLogger("dx.scheduler")
+_started = False
+
+
+def _lock(name: str, seconds: int) -> bool:
+    r = _redis()
+    if r is None:
+        return True
+    try:
+        return bool(r.set(f"dx:lock:{name}", "1", nx=True, ex=seconds))
+    except Exception:  # noqa: BLE001
+        return True
+
+
+def run_data_sync(trigger: str = "auto") -> int:
+    """Sincroniza os recursos ativos cuja última sincronização é mais antiga do que o intervalo configurado."""
+    from .connectors import sync_asset
+
+    s = get_settings()
+    cutoff = datetime.now(UTC) - timedelta(minutes=max(s.sync_interval_minutes, 30))
+    db = new_session()
+    n = 0
+    try:
+        set_rls(db, bypass=True)
+        with db.begin():
+            ids = db.scalars(select(IntegrationAsset.id).join(
+                IntegrationConnection, IntegrationConnection.id == IntegrationAsset.connection_id).where(
+                IntegrationAsset.enabled.is_(True), IntegrationConnection.status == "active",
+                or_(IntegrationAsset.last_sync_at.is_(None), IntegrationAsset.last_sync_at < cutoff))).all()
+        for aid in ids:
+            try:
+                with db.begin():
+                    a = db.get(IntegrationAsset, aid)
+                    if a:
+                        sync_asset(db, a, trigger=trigger)
+                        n += 1
+            except Exception:  # noqa: BLE001 — um recurso com problemas não impede os restantes
+                log.exception("Falha ao sincronizar o recurso %s", aid)
+    finally:
+        db.close()
+    return n
+
+
+def run_calendar_sync() -> dict:
+    from .calendar_sync import sync_calendars
+
+    db = new_session()
+    try:
+        set_rls(db, bypass=True)
+        with db.begin():
+            return sync_calendars(db)
+    finally:
+        db.close()
+
+
+def run_conversion_send() -> dict:
+    from .conversions import send_pending
+
+    db = new_session()
+    try:
+        set_rls(db, bypass=True)
+        with db.begin():
+            return send_pending(db)
+    finally:
+        db.close()
+
+
+def _loop() -> None:
+    s = get_settings()
+    last: dict[str, float] = {}
+    jobs = [
+        ("data", s.sync_interval_minutes, run_data_sync),
+        ("calendar", s.calendar_sync_interval_minutes, run_calendar_sync),
+        ("conversions", s.conversions_send_interval_minutes, run_conversion_send),
+    ]
+    time.sleep(30)
+    while True:
+        for name, minutes, fn in jobs:
+            if minutes <= 0 or time.time() - last.get(name, 0) < minutes * 60:
+                continue
+            last[name] = time.time()
+            if not _lock(name, max(60, minutes * 60 - 30)):
+                continue
+            try:
+                fn()
+            except Exception:  # noqa: BLE001
+                log.exception("Falha na tarefa agendada %s", name)
+        time.sleep(60)
+
+
+def start() -> None:
+    global _started
+    s = get_settings()
+    if _started or not s.scheduler_enabled or s.environment == "test":
+        return
+    _started = True
+    threading.Thread(target=_loop, name="dx-scheduler", daemon=True).start()

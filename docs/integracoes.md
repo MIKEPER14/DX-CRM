@@ -140,24 +140,48 @@ autorizados (`frame-ancestors`), campo isco anti-spam, limite de envios por IP e
 > Enquanto `PUBLIC_BASE_URL` apontar para `localhost`, o tracking e os formulários só funcionam no próprio
 > computador. A publicação na Internet (HTTPS, reverse proxy) está prevista na Fase 10.
 
-## Conversões offline (Google Ads e Meta CAPI) — modo de teste
+## Conversões offline (Google Ads e Meta CAPI)
 
 Configuração em **Conversões offline**. Eventos: **qualificada** (fase marcada como marco de qualificação) e
 **ganha**. Regras: consentimento de marketing obrigatório; Google exige gclid/gbraid/wbraid; Meta usa email e
 telefone em SHA-256 e `fbc` a partir do fbclid; cada evento de cada oportunidade é preparado uma única vez
-(`{oportunidade}:{evento}`). Em modo de teste o evento fica com o estado "Teste" e o conteúdo que seria enviado; o
-modo de produção é recusado até haver credenciais (Fase 5).
+(`{oportunidade}:{evento}`). Em modo de teste o evento fica com o estado "Teste" e o conteúdo que seria enviado.
+
+Modo de produção (Fase 5): só pode ser ativado quando não falta nada (developer token, conta Google Ads ligada em
+Integrações, ação de conversão; pixel e token da Conversions API para a Meta). Os eventos novos ficam "Na fila" e
+são enviados a cada `CONVERSIONS_SEND_INTERVAL_MINUTES` ou com **Enviar agora**: Google Ads
+`customers/{id}:uploadClickConversions` (partial failure, `orderId` = chave de deduplicação, consentimento
+`adUserData`), Meta `/{pixel}/events` (com `test_event_code` se preenchido). Até 5 tentativas; depois "Erro".
+Eventos de teste e de demonstração nunca são enviados.
 
 ## Calendários
 
 - **Exportação .ics** (disponível): cada reunião pode ser descarregada e importada no Google Calendar, Outlook
   ou Apple Calendar.
-- **Google Calendar** e **Outlook** (pendentes): conectores criados em Integrações; a sincronização exige
-  credenciais OAuth e fica para a Fase 5.
+- **Google Calendar** e **Outlook** (Fase 5): cada utilizador liga o seu calendário em Configurações. As reuniões
+  de que é responsável são copiadas (CRM → calendário) sem convidados, por isso nunca são enviados convites.
+  Alterações atualizam o evento; reuniões canceladas, eliminadas ou passadas a outro responsável saem do calendário.
+
+## Ligações diretas às plataformas de marketing (Fase 5)
+
+Configuração da aplicação: [ligacoes-plataformas.md](ligacoes-plataformas.md). Por empresa, em **Integrações**:
+
+| Ligação | Recursos descobertos | O que é sincronizado (só leitura) |
+|---|---|---|
+| Google | Propriedades GA4 | Sessões, utilizadores, novos utilizadores, sessões envolvidas, eventos-chave e receita por dia e canal (GA4 Data API) |
+| Google | Contas Google Ads (diretas e geridas pela MCC de `GOOGLE_ADS_LOGIN_CUSTOMER_ID`) | Investimento, impressões, cliques, conversões e valor por campanha e dia (GAQL `searchStream`) |
+| Google | Sites do Search Console | Cliques, impressões e posição por dia e por pesquisa (até 5000 linhas) |
+| Google | Fichas do Business Profile | Visualizações (Maps/Pesquisa), chamadas, cliques no website, direções, conversas; avaliações |
+| Meta | Contas de anúncios | Investimento, impressões, cliques, conversões (ações agregadas `lead` e `purchase`) por campanha e dia |
+| Meta | Páginas do Facebook e contas de Instagram | Número de seguidores (um registo por dia) |
+
+Os recursos descobertos ficam desativados até o administrador marcar os que pertencem à empresa. Desligar uma
+conta retira a autorização na plataforma e apaga os dados sincronizados dessa ligação (as métricas de campanhas
+ficam no histórico). Os dados das plataformas são reais (`is_demo = false`); o custo por lead usa as leads do CRM.
 
 ## Integrações pendentes
 
-Google Ads, Meta Ads, GA4, Search Console, Google Business Profile, WhatsApp, Email, Brevo/Mailchimp, Infinity
-e outras estão listadas em **Integrações** com o estado **Pendente**. Serão ativadas nas fases indicadas no
-[PLAN.md](../PLAN.md), quando houver credenciais configuradas. Nenhuma envia mensagens nem altera campanhas
-nesta fase.
+Google Ads, Meta Ads, GA4, Search Console, Google Business Profile, Google Calendar e Outlook mostram
+**Pendente** enquanto faltarem as credenciais da aplicação no `.env`, **Disponível** quando estão configuradas e
+**Ligada** quando a empresa tem um recurso ativo. WhatsApp, Email, Brevo/Mailchimp, Infinity e outras ficam para as
+fases indicadas no [PLAN.md](../PLAN.md). Nenhuma envia mensagens nem altera campanhas.

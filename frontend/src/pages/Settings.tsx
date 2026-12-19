@@ -5,6 +5,8 @@ import { Button, Card, Dialog, Field, Input, PageHeader } from "@/components/ui"
 import { api, ApiError } from "@/lib/api";
 import { ROLE_LABELS } from "@/lib/format";
 import { useSession, useTheme } from "@/state/session";
+import { CalendarCard } from "@/components/integrations/CalendarCard";
+import { OAuthResult, useOAuthReturn } from "./Integrations";
 
 export default function SettingsPage() {
   const { me, refresh, logout } = useSession();
@@ -13,6 +15,7 @@ export default function SettingsPage() {
   const [pw, setPw] = useState({ current: "", next: "", confirm: "" });
   const [confirmRemove, setConfirmRemove] = useState(false);
   const isSuper = me?.role === "super_admin";
+  const oauthResult = useOAuthReturn();
   const change = useMutation({
     mutationFn: () => api("/auth/password", { method: "POST", body: { current_password: pw.current, new_password: pw.next } }),
     onSuccess: () => { toast.success("Palavra-passe alterada. As outras sessões foram terminadas."); setPw({ current: "", next: "", confirm: "" }); },
@@ -37,6 +40,7 @@ export default function SettingsPage() {
   return (
     <div className="max-w-3xl space-y-4">
       <PageHeader title="Configurações" />
+      <OAuthResult result={oauthResult} />
       <Card className="p-5">
         <h2 className="font-semibold">A minha conta</h2>
         <p className="mt-1 text-sm text-muted">{me?.name} · {me?.email} · {me ? ROLE_LABELS[me.role] : ""}</p>
@@ -59,6 +63,7 @@ export default function SettingsPage() {
         </div>
         <p className="mt-3 text-xs text-muted">A autenticação de dois fatores (2FA) e a recuperação de palavra-passe por email estão planeadas para a Fase 10.</p>
       </Card>
+      {me?.role !== "viewer" && <CalendarCard />}
       {isSuper && (
         <Card className="p-5">
           <h2 className="font-semibold">Ambiente de demonstração</h2>

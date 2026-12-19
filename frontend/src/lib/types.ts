@@ -534,8 +534,11 @@ export interface ConversionSettings {
   meta_pixel_id: string | null;
   meta_event_qualified: string;
   meta_event_won: string;
+  meta_capi_token_set: boolean;
+  meta_test_event_code: string | null;
   mode: "test" | "live";
   live_available: boolean;
+  live_problems: string[];
   live_note: string;
 }
 export interface ConversionEvent {
@@ -549,9 +552,158 @@ export interface ConversionEvent {
   opportunity_title: string | null;
   contact_name: string | null;
   value: number | null;
-  status: "test" | "skipped" | "pending_credentials" | "sent" | "error";
+  status: "test" | "skipped" | "pending_credentials" | "queued" | "sent" | "error";
   reason: string | null;
   payload: Record<string, unknown>;
   is_demo: boolean;
   occurred_at: string;
+  attempts: number;
+  sent_at: string | null;
+  response: Record<string, unknown> | null;
+}
+
+// ---------------------------------------------------------------- Fase 5: ligações diretas e marketing
+
+export type ProviderKey = "google" | "meta" | "microsoft";
+export interface ProviderStatus {
+  configured: boolean;
+  missing: string[];
+  redirect_uri: string;
+  ads_missing?: string[];
+  ads_login_customer_id?: string | null;
+}
+export interface IntegrationConnection {
+  id: string;
+  provider: ProviderKey;
+  purpose: "marketing" | "calendar";
+  account_email: string | null;
+  account_name: string | null;
+  scopes: string[];
+  status: "active" | "error" | "revoked";
+  last_error: string | null;
+  user_id: string | null;
+  created_at: string | null;
+}
+export interface IntegrationAsset {
+  id: string;
+  connection_id: string;
+  kind: string;
+  kind_label: string;
+  external_id: string;
+  name: string;
+  parent_id: string | null;
+  settings: Record<string, unknown>;
+  enabled: boolean;
+  last_sync_at: string | null;
+  last_status: string | null;
+  last_error: string | null;
+}
+export interface IntegrationsOverview {
+  providers: Record<ProviderKey, ProviderStatus>;
+  kinds: Record<string, string>;
+  provider_kinds: Record<string, string[]>;
+  sync_interval_minutes: number;
+  connections: IntegrationConnection[];
+  assets: IntegrationAsset[];
+}
+export interface SyncRun {
+  id: string;
+  asset_id: string | null;
+  asset_name: string | null;
+  kind: string;
+  kind_label: string;
+  trigger: string;
+  status: "running" | "ok" | "error";
+  rows: number;
+  error: string | null;
+  started_at: string;
+  finished_at: string | null;
+}
+export interface CatalogItem {
+  key: string;
+  name: string;
+  category: string;
+  phase: number;
+  status: "available" | "pending" | "planned" | "connected";
+  description: string;
+  missing?: string[];
+}
+export interface MarketingAssetRef {
+  id: string;
+  name: string;
+  enabled: boolean;
+  last_sync_at: string | null;
+  last_status: string | null;
+  last_error: string | null;
+}
+export interface AdsMetrics {
+  spend: number;
+  impressions: number;
+  clicks: number;
+  conversions: number;
+  conversion_value: number;
+  ctr: number | null;
+  cpc: number | null;
+  cost_per_conversion: number | null;
+  roas: number | null;
+}
+export interface AdsReport {
+  connected: boolean;
+  assets: MarketingAssetRef[];
+  start: string;
+  end: string;
+  total: AdsMetrics & { has_demo: boolean; crm_leads: number; cpl_crm: number | null };
+  daily: (AdsMetrics & { day: string })[];
+  campaigns: (AdsMetrics & { platform: string; platform_label: string; campaign: string; is_demo: boolean })[];
+}
+export interface Ga4Metrics {
+  sessions: number;
+  users: number;
+  new_users: number;
+  engaged_sessions: number;
+  engagement_rate: number | null;
+  key_events: number;
+  revenue: number;
+}
+export interface Ga4Report {
+  connected: boolean;
+  assets: MarketingAssetRef[];
+  start: string;
+  end: string;
+  total: Ga4Metrics;
+  daily: (Ga4Metrics & { day: string })[];
+  channels: (Ga4Metrics & { channel: string })[];
+}
+export interface GscReport {
+  connected: boolean;
+  assets: MarketingAssetRef[];
+  start: string;
+  end: string;
+  total: { clicks: number; impressions: number; ctr: number | null; position: number | null };
+  daily: { day: string; clicks: number; impressions: number; position: number | null }[];
+  queries: { query: string; clicks: number; impressions: number; ctr: number | null; position: number | null }[];
+}
+export interface GbpReport {
+  connected: boolean;
+  assets: MarketingAssetRef[];
+  start: string;
+  end: string;
+  labels: Record<string, string>;
+  totals: Record<string, number>;
+  daily: ({ day: string } & Record<string, number | string>)[];
+  reviews_summary: { average: number | null; count: number };
+  reviews: { id: string; location: string | null; rating: number; comment: string | null; reviewer: string | null; reply: string | null; created_at: string | null }[];
+}
+export interface SocialReport {
+  connected: boolean;
+  accounts: (MarketingAssetRef & { kind: "fb_page" | "ig_account"; followers: number | null; history: { day: string; followers: number }[] })[];
+}
+export interface MarketingOverview {
+  start: string;
+  end: string;
+  ads: { connected: boolean; total: AdsReport["total"]; by_platform: { platform: string; platform_label: string; spend: number; clicks: number; conversions: number; is_demo: boolean }[] };
+  ga4: { connected: boolean; total: Ga4Metrics; channels: Ga4Report["channels"] };
+  search_console: { connected: boolean; total: GscReport["total"] };
+  business_profile: { connected: boolean; totals: Record<string, number>; reviews_summary: GbpReport["reviews_summary"] };
+  leads_by_source: { source: string; count: number }[];
 }

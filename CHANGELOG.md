@@ -1,5 +1,33 @@
 # Changelog
 
+## [0.5.0] — 19/12/2026
+### Adicionado (Fase 5)
+- **Ligações diretas às APIs oficiais**, por empresa, com OAuth (Google e Meta): sem intermediários. Tokens cifrados,
+  `state` de uso único com PKCE, renovação automática e aviso "requer nova autorização".
+- **Integrações**: estado da configuração de cada plataforma, URI de redirecionamento a registar, contas ligadas,
+  recursos descobertos (GA4, Google Ads incluindo contas geridas pela MCC, Search Console, Business Profile, contas de
+  anúncios Meta, páginas e Instagram) a escolher por empresa, "Sincronizar agora" e registo de sincronizações.
+- **Marketing digital**: páginas Marketing Overview, Google Analytics, Google Ads, Meta Ads, Search Console e SEO,
+  Google Business Profile (com avaliações) e Facebook e Instagram (seguidores). CPL calculado com as leads do CRM.
+- Sincronização automática (6 h, últimos 30 dias) num ciclo em segundo plano com bloqueio no Redis.
+- **Conversões em produção**: envio real para o Google Ads (`uploadClickConversions`) e Meta Conversions API, com
+  validação do que falta, confirmação, fila, 5 tentativas e resposta guardada; código de evento de teste da Meta.
+- **O meu calendário**: reuniões do CRM copiadas para o Google Calendar ou Outlook de cada comercial, sem convidados.
+- Guia `docs/ligacoes-plataformas.md` (Google Cloud, developer token do Google Ads, Business Profile, Meta, Azure).
+
+### Alterado
+- O Windsor.ai sai do plano: os dados vêm diretamente das plataformas.
+- O catálogo de integrações passa para `GET /api/v1/integrations/catalog` e mostra Pendente / Disponível / Ligada.
+- Eliminar uma reunião sincronizada retira-a logo do calendário.
+
+### Notas
+- Migração `0006` (9 tabelas novas, todas com RLS). Nova dependência `httpx`.
+- Novas variáveis (todas opcionais, ver `.env.example`): `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
+  `GOOGLE_ADS_DEVELOPER_TOKEN`, `GOOGLE_ADS_LOGIN_CUSTOMER_ID`, `META_APP_ID`, `META_APP_SECRET`,
+  `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET`, intervalos de sincronização e versões das APIs.
+- Após atualizar execute `docker compose up -d --build`.
+
+
 ## [0.4.0] — 19/12/2026
 ### Adicionado (Fase 4)
 - **Tracking e UTMs**: script próprio (`/api/v1/public/track.js`) para colocar no site ou no GTM; regista UTMs,

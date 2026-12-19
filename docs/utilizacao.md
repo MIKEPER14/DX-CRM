@@ -153,7 +153,23 @@ do contacto mostra a primeira e a última visita (separador Origem e Atribuiçã
 **Marketing digital → Conversões offline**: configure as ações do Google Ads e os eventos da Meta. Quando uma
 oportunidade chega à fase qualificada ou é ganha, o evento é preparado **em modo de teste** (não é enviado).
 Use "Pré-visualizar" para ver o que seria enviado e porquê um evento seria ignorado (sem consentimento, sem gclid…).
-O envio real fica para a Fase 5, com as credenciais das plataformas.
+Para enviar de verdade: ligue a conta Google em Integrações, escolha a conta e as ações de conversão na lista,
+cole o token da Conversions API da Meta e mude o modo para **Produção** (o CRM indica o que falta e pede
+confirmação). Os eventos ficam "Na fila" e são enviados automaticamente; "Enviar agora" força o envio.
+
+## Integrações e marketing digital (administradores)
+
+**Configuração → Integrações**, com a empresa escolhida: **Ligar conta Google** / **Ligar conta Meta** abre a
+página da plataforma para autorizar. No regresso, o CRM lista as propriedades, contas, sites e fichas a que a conta
+tem acesso; marque os que pertencem ao cliente e use **Sincronizar agora** (30, 90 ou 365 dias) para o histórico.
+Depois a sincronização é automática. Os dados aparecem em **Marketing digital**: Marketing Overview, Google
+Analytics, Google Ads, Meta Ads, Search Console e SEO, Google Business Profile e Facebook e Instagram, com seletor
+de período. Sem ligação, cada página indica que não está ligada.
+
+## O meu calendário
+
+**Configurações → O meu calendário**: ligue o Google Calendar ou o Outlook. As reuniões de que é responsável
+passam a aparecer no seu calendário (sem convidados: os contactos não recebem nada).
 
 ## Rafael IA
 

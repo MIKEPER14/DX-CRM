@@ -416,9 +416,17 @@ class MarketingMetric(Base):
     clicks: Mapped[int] = mapped_column(Integer, default=0)
     conversions: Mapped[float] = mapped_column(Float, default=0)  # declaradas pela plataforma
     conversion_value: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=0)
+    # Conta de anúncios de origem ("" nos dados demo/manuais) e identificador da campanha na plataforma.
+    account_id: Mapped[str] = mapped_column(String(40), default="", server_default="")
+    campaign_id: Mapped[str | None] = mapped_column(String(40))
+    asset_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("integration_assets.id", ondelete="SET NULL"), index=True
+    )
     is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
 
-    __table_args__ = (UniqueConstraint("tenant_id", "day", "platform", "campaign", name="uq_mm_day"),)
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "day", "platform", "account_id", "campaign", name="uq_mm_day_account"),
+    )
 
 
 class CustomField(Base):
@@ -510,6 +518,9 @@ class Meeting(Base):
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
     )
     is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Eventos criados nos calendários ligados ({"google": id, "microsoft": id}) e última sincronização.
+    external_refs: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
+    calendar_synced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = _created()
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
@@ -737,7 +748,10 @@ class ConversionSettings(Base):
     meta_pixel_id: Mapped[str | None] = mapped_column(String(40))
     meta_event_qualified: Mapped[str] = mapped_column(String(60), default="Lead")
     meta_event_won: Mapped[str] = mapped_column(String(60), default="Purchase")
-    # test = prepara e valida os eventos sem os enviar; live exige credenciais (Fase 5).
+    # Token da Conversions API (gerado no Gestor de Eventos da Meta), cifrado; código de teste opcional.
+    meta_capi_token_enc: Mapped[str | None] = mapped_column(Text)
+    meta_test_event_code: Mapped[str | None] = mapped_column(String(40))
+    # test = prepara e valida os eventos sem os enviar; live = envia às plataformas (exige ligações válidas).
     mode: Mapped[str] = mapped_column(String(10), default="test")
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
 
@@ -756,7 +770,11 @@ class ConversionEvent(Base):
         UUID(as_uuid=True), ForeignKey("contacts.id", ondelete="SET NULL")
     )
     value: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
-    status: Mapped[str] = mapped_column(String(30))  # test | skipped | pending_credentials | sent | error
+    # test | skipped | pending_credentials | queued | sent | error
+    status: Mapped[str] = mapped_column(String(30))
+    attempts: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    response: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
     reason: Mapped[str | None] = mapped_column(String(300))
     payload: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
     is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
@@ -829,8 +847,187 @@ class Document(Base):
     created_at: Mapped[datetime] = _created()
 
 
+# ---------------------------------------------------------------- Fase 5: ligações diretas às plataformas
+
+
+class IntegrationConnection(Base):
+    """Autorização OAuth de uma conta Google, Meta ou Microsoft para uma empresa (tokens cifrados)."""
+
+    __tablename__ = "integration_connections"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    provider: Mapped[str] = mapped_column(String(20))  # google | meta | microsoft
+    purpose: Mapped[str] = mapped_column(String(20), default="marketing")  # marketing | calendar
+    user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    account_email: Mapped[str | None] = mapped_column(String(320))
+    account_name: Mapped[str | None] = mapped_column(String(200))
+    scopes: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
+    access_token_enc: Mapped[str | None] = mapped_column(Text)
+    refresh_token_enc: Mapped[str | None] = mapped_column(Text)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    status: Mapped[str] = mapped_column(String(20), default="active")  # active | error | revoked
+    last_error: Mapped[str | None] = mapped_column(String(500))
+    created_at: Mapped[datetime] = _created()
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class IntegrationAsset(Base):
+    """Recurso de uma ligação: propriedade GA4, conta Google Ads, conta de anúncios Meta, site, localização…"""
+
+    __tablename__ = "integration_assets"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    connection_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("integration_connections.id", ondelete="CASCADE"), index=True
+    )
+    kind: Mapped[str] = mapped_column(String(30))
+    external_id: Mapped[str] = mapped_column(String(300))
+    name: Mapped[str] = mapped_column(String(300))
+    parent_id: Mapped[str | None] = mapped_column(String(300))
+    settings: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
+    enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    last_sync_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_status: Mapped[str | None] = mapped_column(String(20))  # ok | error
+    last_error: Mapped[str | None] = mapped_column(String(500))
+    created_at: Mapped[datetime] = _created()
+
+    __table_args__ = (UniqueConstraint("tenant_id", "kind", "external_id", name="uq_integration_asset"),)
+
+
+class SyncRun(Base):
+    """Registo de cada sincronização (manual ou automática)."""
+
+    __tablename__ = "sync_runs"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    asset_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("integration_assets.id", ondelete="CASCADE"), index=True
+    )
+    kind: Mapped[str] = mapped_column(String(30))
+    trigger: Mapped[str] = mapped_column(String(20), default="manual")  # manual | auto
+    status: Mapped[str] = mapped_column(String(20), default="running")  # running | ok | error
+    rows: Mapped[int] = mapped_column(Integer, default=0)
+    error: Mapped[str | None] = mapped_column(String(500))
+    started_at: Mapped[datetime] = _created()
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class OAuthState(Base):
+    """Pedido de autorização em curso (uso único, expira em 10 minutos; PKCE quando suportado)."""
+
+    __tablename__ = "oauth_states"
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"))
+    provider: Mapped[str] = mapped_column(String(20))
+    purpose: Mapped[str] = mapped_column(String(20))
+    code_verifier: Mapped[str | None] = mapped_column(String(128))
+    created_at: Mapped[datetime] = _created()
+
+
+class AnalyticsDaily(Base):
+    """GA4: sessões e utilizadores por dia e canal (Default Channel Group)."""
+
+    __tablename__ = "analytics_daily"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    asset_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("integration_assets.id", ondelete="CASCADE"), index=True
+    )
+    day: Mapped[date] = mapped_column(Date, index=True)
+    channel: Mapped[str] = mapped_column(String(80))
+    sessions: Mapped[int] = mapped_column(Integer, default=0)
+    users: Mapped[int] = mapped_column(Integer, default=0)
+    new_users: Mapped[int] = mapped_column(Integer, default=0)
+    engaged_sessions: Mapped[int] = mapped_column(Integer, default=0)
+    key_events: Mapped[float] = mapped_column(Float, default=0)
+    revenue: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=0)
+
+    __table_args__ = (UniqueConstraint("asset_id", "day", "channel", name="uq_analytics_daily"),)
+
+
+class SearchConsoleDaily(Base):
+    """Search Console: totais diários (query vazia) e consultas por dia."""
+
+    __tablename__ = "search_console_daily"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    asset_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("integration_assets.id", ondelete="CASCADE"), index=True
+    )
+    day: Mapped[date] = mapped_column(Date, index=True)
+    query: Mapped[str] = mapped_column(String(500), default="")
+    clicks: Mapped[int] = mapped_column(Integer, default=0)
+    impressions: Mapped[int] = mapped_column(Integer, default=0)
+    position: Mapped[float] = mapped_column(Float, default=0)
+
+    __table_args__ = (UniqueConstraint("asset_id", "day", "query", name="uq_search_console_daily"),)
+
+
+class BusinessMetricDaily(Base):
+    """Google Business Profile: métricas diárias por localização (pesquisas, chamadas, direções…)."""
+
+    __tablename__ = "business_metrics_daily"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    asset_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("integration_assets.id", ondelete="CASCADE"), index=True
+    )
+    day: Mapped[date] = mapped_column(Date, index=True)
+    metric: Mapped[str] = mapped_column(String(60))
+    value: Mapped[int] = mapped_column(Integer, default=0)
+
+    __table_args__ = (UniqueConstraint("asset_id", "day", "metric", name="uq_business_metric_daily"),)
+
+
+class BusinessReview(Base):
+    """Avaliações de uma localização do Google Business Profile (só leitura)."""
+
+    __tablename__ = "business_reviews"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    asset_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("integration_assets.id", ondelete="CASCADE"), index=True
+    )
+    review_id: Mapped[str] = mapped_column(String(300))
+    rating: Mapped[int] = mapped_column(Integer, default=0)
+    comment: Mapped[str | None] = mapped_column(Text)
+    reviewer: Mapped[str | None] = mapped_column(String(200))
+    reply: Mapped[str | None] = mapped_column(Text)
+    created_at_ext: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    updated_at_ext: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    __table_args__ = (UniqueConstraint("asset_id", "review_id", name="uq_business_review"),)
+
+
+class SocialDaily(Base):
+    """Páginas do Facebook e contas de Instagram: seguidores por dia (fotografia diária)."""
+
+    __tablename__ = "social_daily"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    asset_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("integration_assets.id", ondelete="CASCADE"), index=True
+    )
+    day: Mapped[date] = mapped_column(Date, index=True)
+    followers: Mapped[int] = mapped_column(Integer, default=0)
+
+    __table_args__ = (UniqueConstraint("asset_id", "day", name="uq_social_daily"),)
+
+
 # Tabelas isoladas por empresa através de RLS (coluna tenant_id).
 RLS_TABLES = [
+    "integration_connections",
+    "integration_assets",
+    "sync_runs",
+    "oauth_states",
+    "analytics_daily",
+    "search_console_daily",
+    "business_metrics_daily",
+    "business_reviews",
+    "social_daily",
     "tracking_sites",
     "tracking_touches",
     "lead_forms",

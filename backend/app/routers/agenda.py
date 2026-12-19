@@ -572,10 +572,17 @@ def update_meeting(mid: uuid.UUID, body: MeetingUpdate, ctx: Ctx = Depends(write
         mt.ends_at = _aware(body.ends_at)
     if mt.ends_at <= mt.starts_at:
         raise HTTPException(422, "A hora de fim tem de ser posterior à hora de início.")
+    old_owner = mt.owner_id
     if body.owner_id is not None:
         mt.owner_id = _validate_owner(ctx, mt.tenant_id, body.owner_id)
     if body.clear_owner:
         mt.owner_id = None
+    if mt.owner_id != old_owner and mt.external_refs:
+        # O evento estava no calendário do responsável anterior: retirá-lo; o novo responsável recebe-o na
+        # próxima sincronização (se tiver o calendário ligado).
+        from ..services.calendar_sync import remove_from_calendars
+
+        remove_from_calendars(ctx.db, mt, owner_id=old_owner)
     if body.status is not None and body.status != mt.status:
         old, mt.status = mt.status, body.status
         if mt.contact_id:
@@ -592,6 +599,10 @@ def delete_meeting(mid: uuid.UUID, ctx: Ctx = Depends(writer)):
     _can_edit(ctx, mt)
     audit(ctx.db, "meeting_deleted", user_id=ctx.user.id, tenant_id=mt.tenant_id, entity="meeting",
           entity_id=mt.id, data={"title": mt.title})
+    if mt.external_refs:
+        from ..services.calendar_sync import remove_from_calendars
+
+        remove_from_calendars(ctx.db, mt)
     ctx.db.delete(mt)
     return {"ok": True}
 

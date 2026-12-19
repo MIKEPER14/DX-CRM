@@ -30,6 +30,14 @@ const ReportsPage = lazy(() => import("@/pages/bi/Reports"));
 const GoalsPage = lazy(() => import("@/pages/bi/Goals"));
 const ComparePage = lazy(() => import("@/pages/bi/Compare"));
 const ProfitabilityPage = lazy(() => import("@/pages/bi/Profitability"));
+const mk = (name: keyof typeof import("@/pages/Marketing")) => lazy(() => import("@/pages/Marketing").then((m) => ({ default: m[name] })));
+const MarketingOverviewPage = mk("MarketingOverviewPage");
+const AnalyticsPage = mk("AnalyticsPage");
+const GoogleAdsPage = mk("GoogleAdsPage");
+const MetaAdsPage = mk("MetaAdsPage");
+const SearchConsolePage = mk("SearchConsolePage");
+const BusinessProfilePage = mk("BusinessProfilePage");
+const SocialPage = mk("SocialPage");
 
 export default function App() {
   const { me, loading } = useSession();
@@ -70,6 +78,13 @@ export default function App() {
         <Route path="/conversoes" element={<ConversionsPage />} />
         <Route path="/rafael" element={<RafaelPage />} />
         <Route path="/integracoes" element={<IntegrationsPage />} />
+        <Route path="/marketing" element={<MarketingOverviewPage />} />
+        <Route path="/marketing/google-analytics" element={<AnalyticsPage />} />
+        <Route path="/marketing/google-ads" element={<GoogleAdsPage />} />
+        <Route path="/marketing/meta-ads" element={<MetaAdsPage />} />
+        <Route path="/marketing/search-console" element={<SearchConsolePage />} />
+        <Route path="/marketing/google-business" element={<BusinessProfilePage />} />
+        <Route path="/marketing/redes-sociais" element={<SocialPage />} />
         <Route path="/admin/clientes" element={<ClientsPage />} />
         <Route path="/admin/utilizadores" element={<UsersPage />} />
         <Route path="/admin/auditoria" element={<AuditPage />} />

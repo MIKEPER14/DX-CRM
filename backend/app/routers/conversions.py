@@ -9,7 +9,8 @@ from sqlalchemy import select
 from ..audit import audit
 from ..deps import Ctx, admin
 from ..models import Contact, ConversionEvent, ConversionSettings, Opportunity
-from ..services.conversions import EVENT_LABELS, PLATFORM_LABELS, preview
+from ..security import encrypt
+from ..services.conversions import EVENT_LABELS, PLATFORM_LABELS, live_problems, preview, send_pending
 
 router = APIRouter(prefix="/conversions", tags=["Conversões offline"])
 
@@ -24,15 +25,17 @@ def _settings(ctx: Ctx, tid: uuid.UUID) -> ConversionSettings:
     return s
 
 
-def settings_out(s: ConversionSettings) -> dict:
+def settings_out(db, s: ConversionSettings) -> dict:
+    problems = live_problems(db, s)
     return {
         "google_enabled": s.google_enabled, "google_customer_id": s.google_customer_id,
         "google_action_qualified": s.google_action_qualified, "google_action_won": s.google_action_won,
         "meta_enabled": s.meta_enabled, "meta_pixel_id": s.meta_pixel_id,
         "meta_event_qualified": s.meta_event_qualified, "meta_event_won": s.meta_event_won, "mode": s.mode,
-        "live_available": False,
-        "live_note": "O envio real exige as credenciais do Google Ads e da Meta (Fase 5). Até lá os eventos são "
-                     "preparados e validados em modo de teste, sem qualquer envio.",
+        "meta_capi_token_set": bool(s.meta_capi_token_enc), "meta_test_event_code": s.meta_test_event_code,
+        "live_available": not problems, "live_problems": problems,
+        "live_note": "Em produção, os eventos de contactos com consentimento são enviados ao Google Ads (conta "
+                     "ligada em Integrações) e à Meta (token da Conversions API). Em teste nada é enviado.",
     }
 
 
@@ -45,7 +48,10 @@ class SettingsIn(BaseModel):
     meta_pixel_id: str | None = Field(default=None, max_length=40)
     meta_event_qualified: str = Field(default="Lead", min_length=1, max_length=60)
     meta_event_won: str = Field(default="Purchase", min_length=1, max_length=60)
-    mode: str = "test"
+    # Só é alterado quando enviado; "" apaga o token guardado.
+    meta_capi_token: str | None = Field(default=None, max_length=600)
+    meta_test_event_code: str | None = Field(default=None, max_length=40)
+    mode: str = Field(default="test", pattern="^(test|live)$")
 
     @field_validator("google_customer_id")
     @classmethod
@@ -69,20 +75,41 @@ class SettingsIn(BaseModel):
 
 @router.get("/settings")
 def get_settings_(ctx: Ctx = Depends(admin)):
-    return settings_out(_settings(ctx, ctx.require_tenant()))
+    return settings_out(ctx.db, _settings(ctx, ctx.require_tenant()))
 
 
 @router.put("/settings")
 def put_settings(body: SettingsIn, ctx: Ctx = Depends(admin)):
     tid = ctx.require_tenant()
-    if body.mode != "test":
-        raise HTTPException(422, "O modo de produção exige credenciais das plataformas (Fase 5). Use o modo de teste.")
     s = _settings(ctx, tid)
-    for k, v in body.model_dump().items():
+    data = body.model_dump(exclude={"meta_capi_token", "mode"})
+    for k, v in data.items():
         setattr(s, k, v)
+    s.meta_test_event_code = (body.meta_test_event_code or "").strip() or None
+    if body.meta_capi_token is not None:
+        s.meta_capi_token_enc = encrypt(body.meta_capi_token.strip()) if body.meta_capi_token.strip() else None
+    if body.mode == "live":
+        problems = live_problems(ctx.db, s)
+        if problems:
+            raise HTTPException(422, "Não é possível ativar o modo de produção: " + " ".join(problems))
+    previous = s.mode
+    s.mode = body.mode
     audit(ctx.db, "conversion_settings_updated", user_id=ctx.user.id, tenant_id=tid, entity="conversion_settings",
-          data={"google": s.google_enabled, "meta": s.meta_enabled, "mode": s.mode})
-    return settings_out(s)
+          data={"google": s.google_enabled, "meta": s.meta_enabled, "mode": s.mode, "previous_mode": previous,
+                "meta_token_changed": body.meta_capi_token is not None})
+    return settings_out(ctx.db, s)
+
+
+@router.post("/send")
+def send_now(ctx: Ctx = Depends(admin)):
+    """Envia já os eventos em fila desta empresa (o agendador também o faz periodicamente)."""
+    tid = ctx.require_tenant()
+    s = _settings(ctx, tid)
+    if s.mode != "live":
+        raise HTTPException(409, "O modo de produção não está ativo: nada é enviado em modo de teste.")
+    counts = send_pending(ctx.db, tenant_id=tid, limit=200)
+    audit(ctx.db, "conversions_sent", user_id=ctx.user.id, tenant_id=tid, entity="conversion_events", data=counts)
+    return counts
 
 
 @router.get("/events")
@@ -105,7 +132,9 @@ def events(status: str | None = None, platform: str | None = None, limit: int = 
              "opportunity_id": str(r.opportunity_id) if r.opportunity_id else None,
              "opportunity_title": titles.get(r.opportunity_id), "contact_name": names.get(r.contact_id),
              "value": float(r.value) if r.value is not None else None, "status": r.status, "reason": r.reason,
-             "payload": r.payload, "is_demo": r.is_demo, "occurred_at": r.occurred_at.isoformat()} for r in rows]
+             "payload": r.payload, "is_demo": r.is_demo, "occurred_at": r.occurred_at.isoformat(),
+             "attempts": r.attempts, "sent_at": r.sent_at.isoformat() if r.sent_at else None,
+             "response": r.response} for r in rows]
 
 
 class PreviewIn(BaseModel):
