@@ -16,6 +16,11 @@ from sqlalchemy.orm import Session
 
 from ..audit import activity
 from ..models import (
+    Document,
+    LeadForm,
+    Proposal,
+    TrackingSite,
+    TrackingTouch,
     Contact,
     CustomField,
     Goal,
@@ -36,7 +41,9 @@ from ..models import (
     Webhook,
 )
 from ..security import encrypt, hash_password, random_token
+from . import storage
 from .companies import find_or_create_company, link_contact
+from .proposals import compute
 from .pipelines import DEFAULT_LOSS_REASONS, create_pipeline
 
 FIRST = ["Ana", "João", "Maria", "Pedro", "Inês", "Rui", "Sofia", "Tiago", "Beatriz", "Miguel", "Catarina", "Nuno",
@@ -82,6 +89,10 @@ def has_demo(db: Session) -> bool:
 def remove_demo(db: Session) -> dict:
     tenants = db.scalars(select(Tenant).where(Tenant.is_demo.is_(True))).all()
     ids = [t.id for t in tenants]
+    # Ficheiros carregados nas empresas demo (os registos são apagados em cascata com a empresa).
+    keys = list(db.scalars(select(Document.storage_key).where(Document.tenant_id.in_(ids)))) if ids else []
+    for k in keys:
+        storage.delete(k)
     users = db.execute(delete(User).where(User.is_demo.is_(True))).rowcount
     if ids:
         db.execute(delete(Tenant).where(Tenant.id.in_(ids), Tenant.is_demo.is_(True)))
@@ -103,7 +114,7 @@ def seed_demo(db: Session, password: str, seed: int = 42) -> dict:
         db.add(t)
         db.flush()
         tenants.append(t)
-        admin = User(tenant_id=t.id, email=f"admin{i + 1}@demo.dx-crm.example", name=f"Administrador {name[:18]}",
+        admin = User(tenant_id=t.id, email=f"admin{i + 1}@demo.dx-crm.example", name=f"Administrador {name.replace(' (Demo)', '')[:24]}",
                      role=Role.client_admin, password_hash=pw_hash, is_demo=True)
         db.add(admin)
         users_by_tenant[t.id] = [admin]
@@ -353,6 +364,7 @@ def seed_demo(db: Session, password: str, seed: int = 42) -> dict:
             contact.custom = {"como_conheceu": rng.choice(["Google", "Redes sociais", "Recomendação", "Evento"])}
 
     _seed_agenda_and_bi(db, tenants, users_by_tenant, seeded, now, random.Random(seed + 3))
+    _seed_fase4(db, tenants, pipelines, seeded, now, random.Random(seed + 4))
 
     # Um webhook de exemplo por empresa.
     for t in tenants:
@@ -458,3 +470,72 @@ def _seed_agenda_and_bi(db: Session, tenants, users_by_tenant, seeded, now: date
         db.add(ReportTemplate(tenant_id=t.id, name="Relatório mensal de desempenho (demo)",
                               description="Indicadores comerciais e de marketing do mês anterior.",
                               config=DEMO_REPORT, created_by=admin.id, is_demo=True))
+
+
+PROPOSAL_ITEMS = {
+    "default": [("Diagnóstico e plano estratégico", 1, 0.3), ("Implementação e configuração", 1, 0.3),
+                ("Acompanhamento mensal", 3, 0.4 / 3)],
+}
+
+
+def _seed_fase4(db: Session, tenants, pipelines, seeded, now: datetime, rng: random.Random) -> None:
+    """Propostas, um site com tracking (visitas fictícias) e um formulário por empresa demo."""
+    seqs: dict[uuid.UUID, int] = {}
+    for o, contact, owner, steps, outcome in seeded:
+        prop_step = next((st for st in steps if st[1].milestone == Milestone.proposal), None)
+        if not prop_step:
+            continue
+        issued = prop_step[2]
+        seq = seqs.get(o.tenant_id, 0) + 1
+        seqs[o.tenant_id] = seq
+        base = float(o.value or 1000)
+        items = [{"description": d, "quantity": q, "unit_price": round(base * share, 2), "discount_pct": 0,
+                  "vat_rate": 23} for d, q, share in PROPOSAL_ITEMS["default"]]
+        lines, totals = compute(items)
+        status = {"won": "aceite", "lost": "recusada"}.get(outcome, rng.choice(["enviada", "enviada", "rascunho"]))
+        issue_date = issued.astimezone(ZoneInfo("Europe/Lisbon")).date()
+        p = Proposal(tenant_id=o.tenant_id, seq=seq, number=f"PROP-{issue_date.year}-{seq:04d}", opportunity_id=o.id,
+                     contact_id=contact.id, title=f"Proposta · {o.title}"[:200], status=status, issue_date=issue_date,
+                     valid_until=issue_date + timedelta(days=30), items=lines,
+                     terms="Pagamento a 30 dias. Valores com IVA à taxa legal em vigor. (Demonstração)",
+                     sent_at=issued if status != "rascunho" else None,
+                     decided_at=o.closed_at if status in ("aceite", "recusada") else None,
+                     created_by=owner.id if owner else None, is_demo=True, **totals)
+        db.add(p)
+        if status != "rascunho":
+            activity(db, "proposal_sent", tenant_id=o.tenant_id, contact_id=contact.id, opportunity_id=o.id,
+                     is_demo=True, created_at=issued,
+                     data={"number": p.number, "total": float(totals["total"])})
+    sources = [({"utm_source": "google", "utm_medium": "cpc", "utm_campaign": "Pesquisa | Serviços",
+                 "gclid": "demo-gclid"}, "google_ads"),
+               ({"utm_source": "facebook", "utm_medium": "paid", "utm_campaign": "Lead Ads | Formulário"}, "meta_ads"),
+               ({"referrer": "https://www.google.com/"}, "organico"), ({}, "direto"),
+               ({"utm_source": "newsletter", "utm_medium": "email", "utm_campaign": "Newsletter mensal"}, "email")]
+    for t in tenants:
+        site = TrackingSite(tenant_id=t.id, name="Website (demo)", public_key="dxs_" + random_token(15),
+                            allowed_domains=[], require_consent=True, is_demo=True)
+        db.add(site)
+        db.flush()
+        for _ in range(rng.randint(25, 45)):
+            attr, src = rng.choice(sources)
+            when = now - timedelta(days=rng.uniform(0, 30))
+            db.add(TrackingTouch(tenant_id=t.id, site_id=site.id, visitor_id=f"demo{uuid.UUID(int=rng.getrandbits(128)).hex[:20]}",
+                                 source=src, consent={"analytics": True, "ads": src != "direto"},
+                                 attribution={**attr, "landing_page": rng.choice(
+                                     ["https://cliente.example/", "https://cliente.example/servicos",
+                                      "https://cliente.example/promo"])},
+                                 occurred_at=when, is_demo=True))
+        p = pipelines[t.id]
+        db.add(LeadForm(
+            tenant_id=t.id, public_key="dxf_" + random_token(15), name="Pedido de contacto (demo)",
+            title="Peça uma proposta", description="Responderemos em 24 horas úteis.",
+            fields=[{"key": "name", "label": "Nome", "type": "text", "required": True, "options": []},
+                    {"key": "email", "label": "Email", "type": "email", "required": True, "options": []},
+                    {"key": "phone", "label": "Telefone", "type": "tel", "required": False, "options": []},
+                    {"key": "service", "label": "Serviço pretendido", "type": "select", "required": False,
+                     "options": ["Google Ads", "Meta Ads", "SEO", "Website"]},
+                    {"key": "message", "label": "Mensagem", "type": "textarea", "required": False, "options": []}],
+            consent_text="Aceito que os meus dados sejam usados para me contactarem sobre este pedido.",
+            consent_required=True, pipeline_id=p.id, stage_id=p.stages[0].id, default_tags=["formulário"],
+            is_demo=True))
+    db.flush()

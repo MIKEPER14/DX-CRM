@@ -76,7 +76,7 @@ export interface Opportunity {
   last_interaction_at: string | null;
   closed_at: string | null;
   overdue: boolean;
-  attribution: Record<string, string>;
+  attribution: Attribution;
   custom: CustomValues;
   ai_qualification: Record<string, unknown>;
   version: number;
@@ -112,7 +112,7 @@ export interface Lead {
   message: string | null;
   service: string | null;
   budget: number | null;
-  attribution: Record<string, string>;
+  attribution: Attribution;
   qualification: Record<string, unknown>;
   lead_score: number | null;
   owner_id: string | null;
@@ -175,6 +175,7 @@ export type CustomFieldType =
   | "multiselect"
   | "checkbox"
   | "url"
+  | "file"
   | "formula";
 export interface CustomField {
   id: string;
@@ -351,4 +352,206 @@ export interface ProfitRow {
   cpa: number | null;
   roas: number | null;
   conversion_rate: number | null;
+}
+
+// ---------------------------------------------------------------- Fase 4
+
+export interface Touch {
+  source: string;
+  utm_campaign?: string | null;
+  utm_medium?: string | null;
+  landing_page?: string | null;
+  referrer?: string | null;
+  at?: string | null;
+}
+/** Atribuição: valores simples (utm_*, gclid…) e, com o tracking DX, a primeira e a última visita. */
+export type Attribution = Record<string, string | Touch | undefined> & { first_touch?: Touch; last_touch?: Touch };
+
+export interface DxDocument {
+  id: string;
+  filename: string;
+  content_type: string;
+  size: number;
+  category: string | null;
+  contact_id: string | null;
+  company_id: string | null;
+  opportunity_id: string | null;
+  uploaded_by: string | null;
+  uploaded_by_name: string | null;
+  is_demo: boolean;
+  created_at: string;
+}
+
+export interface ProposalItem {
+  description: string;
+  quantity: number;
+  unit_price: number;
+  discount_pct: number;
+  vat_rate: number;
+  net?: number;
+  vat?: number;
+  total?: number;
+}
+export type ProposalStatus = "rascunho" | "enviada" | "aceite" | "recusada";
+export interface Proposal {
+  id: string;
+  number: string;
+  title: string;
+  status: ProposalStatus;
+  effective_status: ProposalStatus | "expirada";
+  opportunity_id: string;
+  opportunity_title: string | null;
+  contact_id: string | null;
+  contact_name: string | null;
+  issue_date: string;
+  valid_until: string | null;
+  items: ProposalItem[];
+  subtotal: number;
+  discount_total: number;
+  vat_total: number;
+  total: number;
+  notes: string | null;
+  terms: string | null;
+  sent_at: string | null;
+  decided_at: string | null;
+  decision_note: string | null;
+  created_by_name: string | null;
+  is_demo: boolean;
+  created_at: string;
+}
+export interface ProposalList {
+  items: Proposal[];
+  total: number;
+  summary: Record<string, { count: number; total: number }>;
+}
+
+export interface FormFieldDef {
+  key: string;
+  label: string;
+  type: "text" | "email" | "tel" | "textarea" | "select" | "number" | "checkbox";
+  required: boolean;
+  options: string[];
+  placeholder?: string | null;
+}
+export interface LeadForm {
+  id: string;
+  name: string;
+  title: string | null;
+  description: string | null;
+  fields: FormFieldDef[];
+  submit_label: string;
+  success_message: string;
+  redirect_url: string | null;
+  consent_text: string | null;
+  consent_required: boolean;
+  allowed_domains: string[];
+  pipeline_id: string;
+  stage_id: string;
+  default_tags: string[];
+  assign_owner_ids: string[];
+  is_active: boolean;
+  is_demo: boolean;
+  public_key: string;
+  submissions: number;
+  last_submission_at: string | null;
+  page_url: string;
+  embed_code: string;
+  iframe_code: string;
+}
+
+export interface TrackingSite {
+  id: string;
+  name: string;
+  public_key: string;
+  allowed_domains: string[];
+  require_consent: boolean;
+  is_active: boolean;
+  is_demo: boolean;
+  snippet: string;
+  touches: number;
+  linked_touches: number;
+  last_touch_at: string | null;
+}
+export interface TrackingTouch {
+  id: string;
+  site_id: string;
+  visitor_id: string;
+  source: string;
+  attribution: Record<string, string>;
+  consent: { analytics?: boolean; ads?: boolean };
+  contact_id: string | null;
+  contact_name: string | null;
+  is_demo: boolean;
+  occurred_at: string;
+}
+
+export interface AgentKey {
+  id: string;
+  name: string;
+  agent: string;
+  key_prefix: string;
+  scopes: string[];
+  pipeline_id: string | null;
+  stage_id: string | null;
+  assign_owner_ids: string[];
+  is_active: boolean;
+  is_demo: boolean;
+  last_used_at: string | null;
+  created_at: string;
+  token?: string;
+}
+export interface AgentAction {
+  id: string;
+  agent: string;
+  key_name: string | null;
+  action: string;
+  status: "ok" | "denied" | "error";
+  request: Record<string, unknown>;
+  result: Record<string, unknown>;
+  error: string | null;
+  is_demo: boolean;
+  created_at: string;
+}
+export interface AgentConversation {
+  id: string;
+  agent: string;
+  conversation_id: string;
+  contact_id: string | null;
+  contact_name: string | null;
+  opportunity_id: string | null;
+  paused: boolean;
+  paused_by_name: string | null;
+  paused_at: string | null;
+  updated_at: string | null;
+}
+
+export interface ConversionSettings {
+  google_enabled: boolean;
+  google_customer_id: string | null;
+  google_action_qualified: string | null;
+  google_action_won: string | null;
+  meta_enabled: boolean;
+  meta_pixel_id: string | null;
+  meta_event_qualified: string;
+  meta_event_won: string;
+  mode: "test" | "live";
+  live_available: boolean;
+  live_note: string;
+}
+export interface ConversionEvent {
+  id: string;
+  platform: "google_ads" | "meta";
+  platform_label: string;
+  event: "qualified" | "won";
+  event_label: string;
+  event_key: string;
+  opportunity_id: string | null;
+  opportunity_title: string | null;
+  contact_name: string | null;
+  value: number | null;
+  status: "test" | "skipped" | "pending_credentials" | "sent" | "error";
+  reason: string | null;
+  payload: Record<string, unknown>;
+  is_demo: boolean;
+  occurred_at: string;
 }

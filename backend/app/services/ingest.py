@@ -30,6 +30,7 @@ from ..models import (
     Webhook,
 )
 from .companies import find_or_create_company, link_contact
+from .tracking import attach_contact, link_visitor
 
 ATTRIBUTION_KEYS = [
     "utm_source",
@@ -273,6 +274,7 @@ def normalize(payload: dict, mapping: dict | None = None) -> dict:
         "campaign": attribution.get("utm_campaign") or _clean(flat.get("campaign") or flat.get("campaign_name")),
         "tags": tags if isinstance(tags, list) else [],
         "source_hint": _clean(flat.get("source")),
+        "visitor_id": _clean(flat.get("dx_visitor_id") or flat.get("dx_vid")),
         "channel_hint": _clean(flat.get("channel")),
     }
 
@@ -319,7 +321,20 @@ def ingest_lead(
 ) -> IngestResult:
     now = received_at or datetime.now(UTC)
     attribution = dict(data.get("attribution") or {})
+    # Tracking DX: completar a atribuição com as visitas registadas deste visitante.
+    visit = link_visitor(db, tenant_id, data.get("visitor_id"))
+    own_signal = any(attribution.get(k) for k in ("utm_source", "gclid", "gbraid", "wbraid", "fbclid"))
+    if visit and visit.get("touches"):
+        for k, v in visit["last_attribution"].items():
+            attribution.setdefault(k, v)
+        attribution["visitor_id"] = visit["visitor_id"]
+        attribution["first_touch"] = visit["first"]
+        attribution["last_touch"] = visit["last"]
     acquisition = infer_source(attribution, source or data.get("source_hint"))
+    if visit and visit.get("touches") and not own_signal:
+        acquisition = visit["last_source"]
+    if not data.get("campaign") and attribution.get("utm_campaign"):
+        data = {**data, "campaign": attribution["utm_campaign"]}
     channel = data.get("channel_hint") or channel
     tags = list(dict.fromkeys([*(extra_tags or []), *(data.get("tags") or [])]))[:20]
 
@@ -332,7 +347,7 @@ def ingest_lead(
             last_name=data.get("last_name") or "",
             email=data.get("email"),
             phone=data.get("phone"),
-            first_source=acquisition,
+            first_source=(visit or {}).get("first_source") or acquisition,
             is_demo=is_demo,
             tags=tags,
         )
@@ -358,6 +373,8 @@ def ingest_lead(
         contact.consent_at = now
     contact.last_source = acquisition
     db.flush()
+    if visit and visit.get("touches"):
+        attach_contact(visit["touches"], contact)
 
     opp = db.scalar(
         select(Opportunity)

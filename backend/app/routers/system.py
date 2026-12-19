@@ -17,15 +17,27 @@ INTEGRATIONS = [
     {"key": "webhooks", "name": "Webhooks personalizados", "category": "Captação de leads", "phase": 1,
      "status": "available", "description": "Receção de leads de websites, WordPress, Elementor, CF7, n8n, Zapier."},
     {"key": "rafael", "name": "Rafael IA", "category": "Agentes virtuais", "phase": 4, "status": "available",
-     "description": "Receção de leads qualificadas pelo Rafael através de webhook do tipo 'rafael'."},
+     "description": "API própria com chaves e permissões: criar leads, qualificar, mover cartões, criar tarefas, "
+     "pedir reuniões e encaminhar para comerciais. Pausa automática quando um comercial assume a conversa."},
+    {"key": "tracking", "name": "Script de tracking DX", "category": "Captação de leads", "phase": 4,
+     "status": "available", "description": "UTMs, gclid/gbraid/wbraid/fbclid, landing page e referrer, com primeira e "
+     "última origem. Compatível com GTM e Google Consent Mode."},
+    {"key": "forms", "name": "Formulários DX", "category": "Captação de leads", "phase": 4, "status": "available",
+     "description": "Formulários alojados no CRM, incorporáveis por iframe, com consentimento e anti-spam."},
+    {"key": "google_ads_conversions", "name": "Google Ads — conversões offline", "category": "Conversões", "phase": 4,
+     "status": "pending", "description": "Eventos de lead qualificada e venda preparados e validados em modo de teste. "
+     "Envio real pendente: requer credenciais do Google Ads (Fase 5)."},
+    {"key": "meta_capi", "name": "Meta Conversions API", "category": "Conversões", "phase": 4, "status": "pending",
+     "description": "Eventos com dados encriptados (SHA-256) e deduplicação, em modo de teste. Envio real pendente: "
+     "requer token da Meta (Fase 5)."},
     {"key": "csv", "name": "Importação CSV / Excel", "category": "Captação de leads", "phase": 2,
      "status": "available", "description": "Importação de contactos (com simulação) e exportação em CSV/Excel."},
     {"key": "ics", "name": "Ficheiros de calendário (.ics)", "category": "Calendário", "phase": 3,
      "status": "available", "description": "Cada reunião pode ser descarregada em .ics para Google Calendar, Outlook "
      "ou Apple Calendar."},
-    {"key": "google_calendar", "name": "Google Calendar", "category": "Calendário", "phase": 3, "status": "pending",
+    {"key": "google_calendar", "name": "Google Calendar", "category": "Calendário", "phase": 5, "status": "pending",
      "description": "Sincronização bidirecional de reuniões. Pendente: requer credenciais OAuth da Google."},
-    {"key": "outlook", "name": "Microsoft Outlook", "category": "Calendário", "phase": 3, "status": "pending",
+    {"key": "outlook", "name": "Microsoft Outlook", "category": "Calendário", "phase": 5, "status": "pending",
      "description": "Sincronização de reuniões via Microsoft Graph. Pendente: requer registo da aplicação no Azure."},
     {"key": "ga4", "name": "Google Analytics 4", "category": "Marketing", "phase": 5, "status": "planned",
      "description": "Sessões, utilizadores, canais e conversões via API oficial (OAuth)."},

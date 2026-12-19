@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.4.0] — 19/12/2026
+### Adicionado (Fase 4)
+- **Tracking e UTMs**: script próprio (`/api/v1/public/track.js`) para colocar no site ou no GTM; regista UTMs,
+  gclid/gbraid/wbraid, fbclid, página de entrada e referência (primeira e última origem, 90 dias). Respeita o
+  consentimento (Consent Mode ou `dxTrack('consent', …)`) e os domínios autorizados.
+- **Formulários**: construtor de formulários alojados com consentimento RGPD, anti-spam, iframe/script de
+  incorporação, UTMs automáticas, funil/coluna de destino e distribuição rotativa por comerciais.
+- **Rafael IA**: API própria com chaves por empresa e permissões, registo de ações, conversas e "assumir conversa"
+  na ficha do contacto (o agente fica em pausa e não pode mover nem encaminhar o contacto).
+- **Conversões offline**: Google Ads e Meta CAPI preparadas em modo de teste (consentimento, deduplicação, hash),
+  com pré-visualização e registo de eventos. Não é enviado nada às plataformas.
+- **Propostas**: numeração `PROP-AAAA-NNNN`, linhas com desconto e IVA, estados, PDF e duplicação.
+- **Documentos**: carregamento seguro na ficha do contacto, da empresa e da oportunidade; tipo de campo
+  personalizado "Ficheiros".
+- Ficha da lead: separadores Documentos e Propostas funcionais, atribuição first/last touch, novos eventos no histórico.
+
+### Alterado
+- Google Calendar/Outlook passam para a Fase 5 (continuam pendentes de credenciais OAuth).
+- Nomes dos administradores demo deixam de ficar cortados (efeito após repor os dados de demonstração).
+
+### Notas
+- Migração `0005` (10 tabelas novas, todas com RLS) e novo volume `uploads`; variável opcional `MAX_UPLOAD_MB`.
+- Após atualizar execute `docker compose up -d --build`. As cópias de segurança passam a incluir os documentos.
+
+
 ## [0.3.0] — 19/12/2026
 ### Adicionado (Fase 3)
 - **Tarefas**: tipos tarefa/chamada/email/lembrete, prioridade, data limite (hora de Lisboa), responsável, ligação a

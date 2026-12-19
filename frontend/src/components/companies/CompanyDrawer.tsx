@@ -10,6 +10,7 @@ import { fmtDate, fmtEUR } from "@/lib/format";
 import { useFacets } from "@/lib/hooks";
 import type { Company, Contact, CustomField, CustomValues, Opportunity } from "@/lib/types";
 import { useSession } from "@/state/session";
+import { DocumentsPanel } from "@/components/documents/DocumentsPanel";
 
 interface CompanyFicha {
   company: Company;
@@ -17,7 +18,7 @@ interface CompanyFicha {
   contacts: Contact[];
   opportunities: (Opportunity & { stage_name: string })[];
 }
-type TabKey = "geral" | "contactos" | "oportunidades";
+type TabKey = "geral" | "contactos" | "oportunidades" | "documentos";
 
 export const COMPANY_SIZES = ["1-9", "10-49", "50-249", "250+"];
 
@@ -150,6 +151,7 @@ export function CompanyDrawer({ companyId, onClose }: { companyId: string | null
                   { key: "geral", label: "Informação Geral" },
                   { key: "contactos", label: "Contactos", count: data.contacts.length },
                   { key: "oportunidades", label: "Oportunidades", count: data.opportunities.length },
+                  { key: "documentos", label: "Documentos" },
                 ]}
               />
             </div>
@@ -161,7 +163,7 @@ export function CompanyDrawer({ companyId, onClose }: { companyId: string | null
                 {data.fields.some((f) => !f.hidden) && (
                   <div className="border-t pt-3">
                     <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">Campos personalizados</div>
-                    <CustomFieldsForm fields={data.fields} values={custom} errors={errors} disabled={!canWrite} onChange={(k, v) => setCustom({ ...custom, [k]: v })} />
+                    <CustomFieldsForm fields={data.fields} values={custom} errors={errors} disabled={!canWrite} docTarget={{ company_id: c.id }} onChange={(k, v) => setCustom({ ...custom, [k]: v })} />
                   </div>
                 )}
                 <Field label="Notas internas"><Textarea rows={4} value={form.notes ?? ""} disabled={!canWrite} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></Field>
@@ -199,6 +201,7 @@ export function CompanyDrawer({ companyId, onClose }: { companyId: string | null
                 </ul>
               )
             )}
+            {tab === "documentos" && <DocumentsPanel target={{ company_id: c.id }} query={{ company_id: c.id }} />}
             {tab === "oportunidades" && (
               data.opportunities.length === 0 ? (
                 <Empty title="Sem oportunidades" />

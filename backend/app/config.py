@@ -38,6 +38,10 @@ class Settings(BaseSettings):
     login_rate_limit_per_minute: int = 10
     webhook_rate_limit_per_minute: int = 120
 
+    # Documentos e anexos (guardados fora da base de dados, num volume próprio).
+    uploads_dir: str = "./data/uploads"
+    max_upload_mb: int = 15
+
 
 @lru_cache
 def get_settings() -> Settings:

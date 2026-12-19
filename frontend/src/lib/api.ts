@@ -52,7 +52,7 @@ export async function api<T = unknown>(
   return data as T;
 }
 
-function headersFor(tenant?: string | null) {
+export function headersFor(tenant?: string | null) {
   const headers: Record<string, string> = { "X-DX-CSRF": "1" };
   const t = tenant !== undefined ? tenant : activeTenant;
   if (t) headers["X-DX-Tenant"] = t;
@@ -87,7 +87,8 @@ export async function apiDownload(path: string, query?: Query, body?: unknown) {
   if (!res.ok) return fail(res);
   const blob = await res.blob();
   const cd = res.headers.get("Content-Disposition") ?? "";
-  const name = /filename="([^"]+)"/.exec(cd)?.[1] ?? "exportacao";
+  const star = /filename\*=UTF-8''([^;]+)/i.exec(cd)?.[1];
+  const name = (star ? decodeURIComponent(star) : /filename="([^"]+)"/.exec(cd)?.[1]) ?? "exportacao";
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
