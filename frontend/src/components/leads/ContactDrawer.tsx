@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bot, FileText, Files, Mail, MessagesSquare, Phone, Save, Trophy } from "lucide-react";
+import { Bot, Hand, Mail, MessagesSquare, Phone, Play, Save, Trophy } from "lucide-react";
 import { toast } from "sonner";
 import { Avatar, Badge, Button, Drawer, Empty, Field, Input, Select, Spinner, Tabs, Textarea } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
@@ -11,7 +11,9 @@ import { CustomFieldsForm, editableValues, fieldErrors } from "@/components/cust
 import { useSession } from "@/state/session";
 import { ContactAgenda } from "@/components/agenda/ContactAgenda";
 import { MEETING_STATUS_LABELS } from "@/components/agenda/AgendaDialogs";
-import type { MeetingStatus } from "@/lib/types";
+import type { MeetingStatus, Touch } from "@/lib/types";
+import { DocumentsPanel } from "@/components/documents/DocumentsPanel";
+import { ContactProposals } from "@/components/proposals/ContactProposals";
 
 interface Ficha {
   contact: Contact;
@@ -37,8 +39,6 @@ type TabKey =
 /** Separadores cujos módulos chegam em fases seguintes: mensagem informativa, sem botões. */
 const PLANNED_TABS: Partial<Record<TabKey, { title: string; phase: number; icon: React.ReactNode }>> = {
   conversas: { title: "Conversas (WhatsApp, Email, Messenger, Instagram)", phase: 6, icon: <MessagesSquare className="h-8 w-8" /> },
-  documentos: { title: "Documentos", phase: 4, icon: <Files className="h-8 w-8" /> },
-  propostas: { title: "Propostas", phase: 4, icon: <FileText className="h-8 w-8" /> },
 };
 
 const HISTORY_LABEL: Record<string, string> = {
@@ -53,6 +53,19 @@ const HISTORY_LABEL: Record<string, string> = {
   task_completed: "Tarefa concluída",
   meeting_scheduled: "Reunião agendada",
   meeting_status: "Reunião atualizada",
+  proposal_created: "Proposta criada",
+  proposal_sent: "Proposta enviada",
+  proposal_accepted: "Proposta aceite",
+  proposal_rejected: "Proposta recusada",
+  proposal_reopened: "Proposta reaberta (rascunho)",
+  document_added: "Documento adicionado",
+  document_deleted: "Documento eliminado",
+  agent_qualified: "Qualificação por agente IA",
+  agent_scored: "Pontuação alterada por agente IA",
+  agent_assigned: "Atribuição feita por agente IA",
+  meeting_requested: "Pedido de reunião (agente IA)",
+  agent_paused: "Conversa assumida por comercial (agente em pausa)",
+  agent_resumed: "Agente IA retomado",
 };
 
 const toLocalInput = (iso: string | null) => {
@@ -82,10 +95,93 @@ function describe(h: HistoryItem) {
     case "meeting_status":
       return `${d.title}: ${MEETING_STATUS_LABELS[d.from as MeetingStatus] ?? d.from} → ${MEETING_STATUS_LABELS[d.to as MeetingStatus] ?? d.to}`;
     case "updated":
-      return Object.keys(d).join(", ");
+      return d.by_agent ? `agente ${d.by_agent}: ${(d.fields as unknown as string[] | undefined)?.join(", ") ?? ""}` : Object.keys(d).join(", ");
+    case "proposal_created":
+      return `${d.number} · ${fmtEUR(Number(d.total ?? 0), true)}`;
+    case "proposal_sent":
+    case "proposal_accepted":
+    case "proposal_rejected":
+    case "proposal_reopened":
+      return `${d.number} · ${fmtEUR(Number(d.total ?? 0), true)}${d.note ? ` · ${d.note}` : ""}`;
+    case "document_added":
+    case "document_deleted":
+      return String(d.filename ?? "");
+    case "agent_qualified":
+      return `agente ${d.agent}${d.lead_score != null ? ` · pontuação ${d.lead_score}` : ""}`;
+    case "agent_scored":
+      return `agente ${d.agent}: ${d.from ?? "—"} → ${d.to}${d.reason ? ` · ${d.reason}` : ""}`;
+    case "agent_assigned":
+      return `agente ${d.agent} → ${d.to_name ?? "—"}`;
+    case "meeting_requested":
+      return `agente ${d.agent} · tarefa criada para o comercial confirmar`;
+    case "agent_paused":
+    case "agent_resumed":
+      return "";
     default:
       return "";
   }
+}
+
+function TouchCard({ title, t }: { title: string; t: Touch }) {
+  return (
+    <div className="rounded-lg surface-2 p-2 text-xs">
+      <div className="font-medium">{title}</div>
+      <div>{label(SOURCE_LABELS, t.source)}{t.utm_medium ? ` · ${t.utm_medium}` : ""}{t.utm_campaign ? ` · ${t.utm_campaign}` : ""}</div>
+      {t.landing_page && <div className="truncate text-muted" title={t.landing_page}>Página: {t.landing_page}</div>}
+      {t.referrer && <div className="truncate text-muted" title={t.referrer}>Referência: {t.referrer}</div>}
+      {t.at && <div className="text-muted">{fmtDateTime(t.at)}</div>}
+    </div>
+  );
+}
+
+interface AgentState {
+  paused: boolean;
+  conversations: { agent: string; conversation_id: string; paused: boolean; paused_by_name: string | null; paused_at: string | null }[];
+}
+
+/** Assumir a conversa: o agente (Rafael) deixa de responder e de mover/atribuir este contacto. */
+function AgentControl({ contactId }: { contactId: string }) {
+  const { canWrite } = useSession();
+  const qc = useQueryClient();
+  const { data } = useQuery({ queryKey: ["contact-agent", contactId], queryFn: () => api<AgentState>(`/contacts/${contactId}/agent`) });
+  const toggle = useMutation({
+    mutationFn: (paused: boolean) => api<AgentState>(`/contacts/${contactId}/agent`, { method: "POST", body: { paused } }),
+    onSuccess: (r) => {
+      qc.setQueryData(["contact-agent", contactId], r);
+      qc.invalidateQueries({ queryKey: ["contact", contactId] });
+      toast.success(r.paused ? "Conversa assumida: o agente fica em pausa para este contacto." : "Agente retomado para este contacto.");
+    },
+    onError: (e) => toast.error(e instanceof ApiError ? e.message : "Erro"),
+  });
+  if (!data) return null;
+  return (
+    <div className="mb-4 rounded-xl border p-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <Bot className="h-4 w-4" />
+        <span className="text-sm font-medium">Agente IA (Rafael)</span>
+        <Badge className={data.paused ? "bg-amber-500/15 text-amber-700" : "bg-emerald-500/15 text-emerald-700"}>
+          {data.paused ? "Em pausa — comercial assumiu" : "Ativo"}
+        </Badge>
+        {canWrite && (
+          <Button size="sm" variant="outline" className="ml-auto" loading={toggle.isPending} onClick={() => toggle.mutate(!data.paused)}>
+            {data.paused ? <><Play className="h-4 w-4" /> Retomar agente</> : <><Hand className="h-4 w-4" /> Assumir conversa</>}
+          </Button>
+        )}
+      </div>
+      <p className="mt-1 text-xs text-muted">
+        Com o agente em pausa, a API do Rafael indica <code>agent_paused</code> e recusa mover ou atribuir este contacto. O Rafael deve consultar este estado antes de responder.
+      </p>
+      {data.conversations.length > 0 && (
+        <ul className="mt-2 space-y-1 text-xs text-muted">
+          {data.conversations.map((cv) => (
+            <li key={`${cv.agent}-${cv.conversation_id}`}>
+              {cv.agent} · {cv.conversation_id.startsWith("contact:") ? "registo do CRM" : cv.conversation_id} · {cv.paused ? `em pausa${cv.paused_by_name ? ` (${cv.paused_by_name}` : ""}${cv.paused_at ? `, ${fmtDateTime(cv.paused_at)})` : cv.paused_by_name ? ")" : ""}` : "ativa"}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
 }
 
 function OpportunityEditor({ o, onSaved }: { o: Opportunity & { stage_name: string }; onSaved: () => void }) {
@@ -182,7 +278,7 @@ function OpportunityEditor({ o, onSaved }: { o: Opportunity & { stage_name: stri
       {fields.length > 0 && (
         <div className="border-t pt-3">
           <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">Campos personalizados</div>
-          <CustomFieldsForm fields={fields} values={custom} errors={errors} disabled={!canWrite} onChange={(k, v) => setCustom({ ...custom, [k]: v })} />
+          <CustomFieldsForm fields={fields} values={custom} errors={errors} disabled={!canWrite} docTarget={{ opportunity_id: o.id, contact_id: o.contact_id }} onChange={(k, v) => setCustom({ ...custom, [k]: v })} />
         </div>
       )}
       {canWrite && (
@@ -333,7 +429,7 @@ export function ContactDrawer({ contactId, onClose }: { contactId: string | null
                 {data.fields.some((f) => !f.hidden) && (
                   <div className="border-t pt-3">
                     <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">Campos personalizados</div>
-                    <CustomFieldsForm fields={data.fields} values={custom} errors={errors} disabled={!canWrite} onChange={(k, v) => setCustom({ ...custom, [k]: v })} />
+                    <CustomFieldsForm fields={data.fields} values={custom} errors={errors} disabled={!canWrite} docTarget={{ contact_id: c.id }} onChange={(k, v) => setCustom({ ...custom, [k]: v })} />
                   </div>
                 )}
                 <Field label="Notas internas"><Textarea rows={4} value={form.notes ?? ""} disabled={!canWrite} onChange={(e) => setForm({ ...form, notes: e.target.value })} /></Field>
@@ -359,6 +455,12 @@ export function ContactDrawer({ contactId, onClose }: { contactId: string | null
               <Empty title={`${PLANNED_TABS[tab]!.title} — disponível na Fase ${PLANNED_TABS[tab]!.phase}`} icon={PLANNED_TABS[tab]!.icon}>
                 Este separador fica ligado aos registos deste contacto quando o módulo for disponibilizado (ver plano de fases).
               </Empty>
+            )}
+            {tab === "documentos" && (
+              <DocumentsPanel target={{ contact_id: c.id }} query={{ contact_id: c.id }} opportunities={data.opportunities.map((o) => ({ id: o.id, title: o.title }))} />
+            )}
+            {tab === "propostas" && (
+              <ContactProposals contactId={c.id} opportunities={data.opportunities.map((o) => ({ id: o.id, title: o.title, status: o.status }))} />
             )}
             {tab === "vendas" && (() => {
               const won = data.opportunities.filter((o) => o.status === "won");
@@ -424,17 +526,24 @@ export function ContactDrawer({ contactId, onClose }: { contactId: string | null
                     {l.campaign && <div className="mt-1 text-muted">Campanha: {l.campaign}</div>}
                     {l.form_name && <div className="text-muted">Formulário: {l.form_name}</div>}
                     {l.message && <div className="mt-1 rounded-lg surface-2 p-2">{l.message}</div>}
-                    {Object.keys(l.attribution).length > 0 && (
+                    {Object.entries(l.attribution).some(([, v]) => typeof v === "string") && (
                       <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs">
-                        {Object.entries(l.attribution).map(([k, v]) => (
-                          <div key={k} className="contents"><dt className="text-muted">{k}</dt><dd className="truncate">{v}</dd></div>
+                        {Object.entries(l.attribution).filter(([, v]) => typeof v === "string").map(([k, v]) => (
+                          <div key={k} className="contents"><dt className="text-muted">{k}</dt><dd className="truncate">{v as string}</dd></div>
                         ))}
                       </dl>
+                    )}
+                    {(l.attribution.first_touch || l.attribution.last_touch) && (
+                      <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                        {l.attribution.first_touch && <TouchCard title="Primeira visita (tracking DX)" t={l.attribution.first_touch} />}
+                        {l.attribution.last_touch && <TouchCard title="Última visita (tracking DX)" t={l.attribution.last_touch} />}
+                      </div>
                     )}
                   </div>
                 ))}
               </div>
             )}
+            {tab === "ia" && <AgentControl contactId={c.id} />}
             {tab === "ia" && (
               qualification ? (
                 <dl className="grid gap-2 sm:grid-cols-2">

@@ -46,16 +46,26 @@ Legenda: [x] concluído e testado · [ ] por fazer · (Fn) fase prevista
 - [x] Dashboard: filtro por estado da lead, KPI de reuniões a partir das reuniões registadas, reuniões realizadas, tarefas em atraso, widgets de objetivos, agenda e distribuição de oportunidades
 - [x] Testes: 12 testes novos de backend (RLS das 4 novas tabelas, permissões, recorrência com mudança de hora, .ics, exportações, logótipos inválidos, relatórios multicliente) + teste E2E no browser
 
+## Fase 4 — Webhooks, formulários, tracking, UTMs e integração com o Rafael ✅
+- [x] Script de tracking próprio (`track.js`): UTMs, gclid/gbraid/wbraid, fbclid, página de entrada, referência, primeira e última origem; compatível com GTM e Consent Mode; nada é guardado sem consentimento e os click IDs exigem consentimento de publicidade
+- [x] Visitas ligadas à lead quando o formulário é enviado (campo oculto `dx_visitor_id`); atribuição first/last touch na ficha
+- [x] Formulários alojados (construtor, campos, consentimento RGPD, anti-spam, domínios autorizados, iframe/script com ajuste de altura, UTMs automáticas, distribuição rotativa)
+- [x] API do Rafael (`/api/v1/agent`) com chaves por empresa (só o hash é guardado), 10 permissões, registo de todas as ações (incluindo recusadas) e "assumir conversa" pelos comerciais (o agente fica em pausa; mover/encaminhar bloqueados)
+- [x] Google Ads Offline Conversions e Meta CAPI em **modo de teste**: eventos "qualificada" e "ganha", consentimento obrigatório, deduplicação, hash SHA-256 dos dados pessoais, pré-visualização; produção recusada até haver credenciais (Fase 5)
+- [x] Propostas com numeração anual, linhas, descontos, IVA (0/6/13/23 %), estados, PDF, duplicação; separador Propostas da ficha
+- [x] Documentos (upload seguro: extensões permitidas confirmadas pelo conteúdo, 15 MB, download como anexo) na ficha do contacto, da empresa e da oportunidade; tipo de campo personalizado "Ficheiros"
+- [x] Testes: 6 testes novos de backend (tracking, formulários, API do Rafael, conversões, propostas, documentos, RLS das 10 novas tabelas) + teste E2E no browser
+- [ ] Google Calendar e Outlook: conectores criados, pendentes de credenciais OAuth (passa para a Fase 5)
+
 ## Próximos passos
-- [ ] (F4) Propostas, Documentos e tipo de campo "Ficheiros" (armazenamento seguro de anexos); separadores Documentos/Propostas da ficha
-- [ ] (F4) Sincronização com Google Calendar e Outlook (conectores criados, pendentes de credenciais OAuth)
+- [ ] (F5) Sincronização com Google Calendar e Outlook (conectores criados, pendentes de credenciais OAuth)
+- [ ] (F5) Envio real das conversões offline (Google Ads API e Meta CAPI) quando houver credenciais
 - [ ] (F8) Automações por coluna e alertas configuráveis
 - [ ] (F8) Envio agendado de relatórios por email (precisa de workers e envio autorizado de emails)
-- [ ] (F4) Script de tracking (GTM + consentimento), API do Rafael para mover cartões/criar tarefas/pausar respostas
-- [ ] (F4) Google Ads Offline Conversions e Meta CAPI em modo de teste
 - [ ] (F5) Conectores GA4, Google Ads (MCC, leitura), Meta, Search Console, GBP + alertas
 - [ ] (F6) Caixa de entrada omnicanal e WhatsApp Business Cloud API
 - [ ] (F7) Infinity Response (aguarda documentação oficial), Brevo/Mailchimp/Klaviyo, Windsor.ai
 - [ ] (F8) Workflows visuais, workers e filas persistentes, notificações
 - [ ] (F9) Assistente Ollama com ferramentas de consulta validadas, RAG, insights
+- [ ] (F10) Publicação do tracking e dos formulários na Internet (PUBLIC_BASE_URL com HTTPS); até lá só funcionam no computador local
 - [ ] (F10) 2FA, recuperação de palavra-passe por email, exportação/eliminação RGPD, políticas de retenção, testes E2E, HTTPS

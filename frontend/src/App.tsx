@@ -19,6 +19,10 @@ const AuditPage = lazy(() => import("@/pages/admin/Audit"));
 const SettingsPage = lazy(() => import("@/pages/Settings"));
 const RafaelPage = lazy(() => import("@/pages/Rafael"));
 const PlannedPage = lazy(() => import("@/pages/Planned"));
+const ProposalsPage = lazy(() => import("@/pages/Proposals"));
+const FormsPage = lazy(() => import("@/pages/Forms"));
+const TrackingPage = lazy(() => import("@/pages/Tracking"));
+const ConversionsPage = lazy(() => import("@/pages/Conversions"));
 const TasksPage = lazy(() => import("@/pages/Tasks"));
 const CalendarPage = lazy(() => import("@/pages/Calendar"));
 const SalesPage = lazy(() => import("@/pages/Sales"));
@@ -52,6 +56,7 @@ export default function App() {
         <Route path="/admin/campos" element={<CustomFieldsPage />} />
         <Route path="/funil" element={<PipelinePage />} />
         <Route path="/oportunidades" element={<OpportunitiesPage />} />
+        <Route path="/propostas" element={<ProposalsPage />} />
         <Route path="/vendas" element={<SalesPage />} />
         <Route path="/tarefas" element={<TasksPage />} />
         <Route path="/calendario" element={<CalendarPage />} />
@@ -60,6 +65,9 @@ export default function App() {
         <Route path="/comparacao" element={<ComparePage />} />
         <Route path="/rentabilidade" element={<ProfitabilityPage />} />
         <Route path="/webhooks" element={<WebhooksPage />} />
+        <Route path="/formularios" element={<FormsPage />} />
+        <Route path="/tracking" element={<TrackingPage />} />
+        <Route path="/conversoes" element={<ConversionsPage />} />
         <Route path="/rafael" element={<RafaelPage />} />
         <Route path="/integracoes" element={<IntegrationsPage />} />
         <Route path="/admin/clientes" element={<ClientsPage />} />

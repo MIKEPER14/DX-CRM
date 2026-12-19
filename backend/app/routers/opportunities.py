@@ -35,6 +35,7 @@ from ..services.custom_fields import (
     validate_values,
     with_formulas,
 )
+from ..services.conversions import on_stage_change as on_conversion_stage
 from ..services.pipelines import REQUIRABLE_FIELDS
 
 router = APIRouter(prefix="/opportunities", tags=["Oportunidades e Kanban"])
@@ -258,6 +259,7 @@ def apply_stage_change(
             },
         )
         _sync_leads(ctx, o, target, now)
+        on_conversion_stage(ctx.db, o, target, now)
     o.version += 1
     # Automações (Fase 8) serão executadas aqui através da fila de workflows.
 

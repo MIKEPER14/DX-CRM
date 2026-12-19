@@ -28,6 +28,7 @@ os.environ.update(
         "DEMO_PASSWORD": "Demo12345test",
         "REDIS_URL": "redis://localhost:6390/0",  # inexistente: força o rate limit em memória
         "ENVIRONMENT": "test",
+        "UPLOADS_DIR": "/tmp/dxcrm-test-uploads",
     }
 )
 

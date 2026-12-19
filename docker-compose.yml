@@ -52,6 +52,10 @@ services:
       SEED_DEMO: ${SEED_DEMO:-false}
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:3000}
       TIMEZONE: Europe/Lisbon
+      UPLOADS_DIR: /data/uploads
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-15}
+    volumes:
+      - uploads:/data/uploads
     ports:
       - "127.0.0.1:8000:8000"
     networks: [internal]
@@ -88,6 +92,7 @@ services:
 
 volumes:
   pgdata:
+  uploads:
   redisdata:
   qdrantdata:
   ollamadata:

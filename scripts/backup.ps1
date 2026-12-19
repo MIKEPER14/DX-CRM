@@ -13,4 +13,10 @@ docker compose exec -T postgres pg_dump -U $user -d $db -Fc -f /tmp/backup.dump
 docker compose cp postgres:/tmp/backup.dump $file
 docker compose exec -T postgres rm /tmp/backup.dump
 Get-ChildItem backups\dxcrm-*.dump | Sort-Object LastWriteTime -Descending | Select-Object -Skip 14 | Remove-Item
-Write-Host "Cópia criada: $file" -ForegroundColor Green
+# Documentos carregados (volume uploads)
+$docs = "backups\uploads-$(Get-Date -Format yyyyMMdd-HHmmss).tar.gz"
+docker compose exec -T backend tar -C /data -czf /tmp/uploads.tar.gz uploads
+docker compose cp backend:/tmp/uploads.tar.gz $docs
+docker compose exec -T backend rm /tmp/uploads.tar.gz
+Get-ChildItem backups\uploads-*.tar.gz | Sort-Object LastWriteTime -Descending | Select-Object -Skip 14 | Remove-Item
+Write-Host "Cópia criada: $file e $docs" -ForegroundColor Green

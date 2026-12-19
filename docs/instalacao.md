@@ -78,6 +78,10 @@ Faz cópia de segurança, `git pull`, reconstrói as imagens e aplica migraçõe
 ./scripts/restore.sh backups/<ficheiro>.dump   # pede confirmação antes de substituir
 ```
 
+A cópia inclui também os documentos carregados (`backups/uploads-AAAAMMDD-HHMMSS.tar.gz`). Para os repor,
+com o DX-CRM a correr: `docker compose cp backups/<ficheiro>.tar.gz backend:/tmp/u.tar.gz` e
+`docker compose exec backend tar -C /data -xzf /tmp/u.tar.gz` (substitui ficheiros com o mesmo nome).
+
 A pasta `backups/` está no `.gitignore`. Copie os ficheiros para um local seguro fora do computador.
 
 ## Acesso a partir da Internet (opcional, só quando decidir)

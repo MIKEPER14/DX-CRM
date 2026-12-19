@@ -31,12 +31,16 @@ contactos, empresas e oportunidades), `pipelines.allowed_user_ids`, `stages.defa
 Fase 3: `tasks` (com recorrência), `meetings`, `report_templates` (configuração JSONB + logótipo), `goals`. Todas com
 `tenant_id` e política RLS (migração `0004`).
 
+Fase 4: `tracking_sites`, `tracking_touches`, `lead_forms`, `agent_keys`, `agent_actions`, `agent_conversations`,
+`conversion_settings`, `conversion_events`, `proposals`, `documents`. Todas com `tenant_id` e política RLS
+(migração `0005`). Ficheiros guardados fora da base de dados, no volume `uploads`.
+
 ## Fases
 1. **Arquitetura, Docker, base de dados, autenticação, multiempresa, identidade visual e navegação** — concluída.
 2. **Leads, contactos, empresas, campos personalizados e Kanban totalmente editável** — concluída (tipo de campo "Ficheiros" passa para a Fase 3 com Documentos; automações por coluna na Fase 8).
 3. **Dashboard comercial, indicadores, gráficos, filtros e relatórios** — concluída (tarefas, reuniões, calendário, relatórios PDF/Excel/CSV, objetivos, comparação, rentabilidade). Propostas, Documentos e campo "Ficheiros" passam para a Fase 4; envio agendado de relatórios para a Fase 8.
-4. Webhooks, formulários, tracking, UTMs e integração com Rafael (+ Propostas, Documentos, sincronização de calendários) — webhooks e receção do Rafael concluídos; faltam script de tracking, ações do Rafael sobre o CRM, Google Ads Offline Conversions e Meta CAPI (modo de teste).
-5. Google Analytics, Google Ads, Meta Ads, Search Console, Google Business Profile.
+4. **Webhooks, formulários, tracking, UTMs e integração com Rafael** — concluída (tracking com consentimento, formulários alojados, API do Rafael com permissões e pausa, conversões offline em modo de teste, Propostas, Documentos e campo "Ficheiros"). Sincronização de calendários passa para a Fase 5.
+5. Google Analytics, Google Ads, Meta Ads, Search Console, Google Business Profile (+ envio real das conversões offline e sincronização Google Calendar/Outlook).
 6. WhatsApp, Messenger, Instagram, Email e caixa de entrada omnicanal.
 7. Infinity Response (após documentação oficial), newsletters (Brevo, Mailchimp, Klaviyo), Windsor.ai.
 8. Automações e workflows visuais (React Flow), workers e filas persistentes.

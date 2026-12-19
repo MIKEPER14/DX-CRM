@@ -28,8 +28,11 @@ FIELD_TYPES = {
     "multiselect": "Seleção múltipla",
     "checkbox": "Checkbox",
     "url": "URL",
+    "file": "Ficheiros",
     "formula": "Fórmula",
 }
+
+MAX_FILES_PER_FIELD = 10
 
 NUMERIC_TYPES = {"number", "currency"}
 
@@ -193,7 +196,33 @@ def _coerce(f: CustomField, value):
         if not URL_RE.match(s) or len(s) > 500:
             raise ValueError("URL inválido (deve começar por http:// ou https://)")
         return s
+    if t == "file":
+        return _coerce_files(f, value)
     raise ValueError("este campo é calculado e não pode ser editado")
+
+
+def _coerce_files(f: CustomField, value) -> list[str] | None:
+    """Lista de documentos (ids) já carregados para esta empresa."""
+    from sqlalchemy import select
+    from sqlalchemy.orm import object_session
+
+    from ..models import Document
+
+    items = value if isinstance(value, list) else [value]
+    try:
+        ids = list(dict.fromkeys(uuid.UUID(str(i)) for i in items if i not in (None, "")))
+    except ValueError:
+        raise ValueError("referência de ficheiro inválida") from None
+    if not ids:
+        return None
+    if len(ids) > MAX_FILES_PER_FIELD:
+        raise ValueError(f"máximo de {MAX_FILES_PER_FIELD} ficheiros")
+    db = object_session(f)
+    if db is not None:
+        found = set(db.scalars(select(Document.id).where(Document.id.in_(ids), Document.tenant_id == f.tenant_id)))
+        if len(found) != len(ids):
+            raise ValueError("ficheiro inexistente ou de outra empresa")
+    return [str(i) for i in ids]
 
 
 def validate_values(

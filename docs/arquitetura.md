@@ -42,6 +42,11 @@ Formulários / Rafael / n8n ──► POST /api/v1/hooks/{id}  (token por webhoo
 - **Task** (com recorrência; ao concluir cria a próxima mantendo a hora de Lisboa), **Meeting** (estado e resultado,
   exportação .ics), **ReportTemplate** (configuração JSONB e logótipo validado), **Goal** (meta por período,
   empresa ou comercial). Migração `0004`.
+- **TrackingSite** / **TrackingTouch** (visitas com atribuição e consentimento), **LeadForm** (formulários
+  alojados), **AgentKey** (só o hash SHA-256 do token) / **AgentAction** (registo) / **AgentConversation**
+  (pausa quando um comercial assume), **ConversionSettings** / **ConversionEvent** (único por empresa +
+  plataforma + chave de deduplicação), **Proposal** (linhas JSONB, totais em `Decimal`), **Document** (metadados;
+  o ficheiro fica em `UPLOADS_DIR/<empresa>/<uuid>`). Migração `0005`.
 
 ## Isolamento multiempresa
 
@@ -50,7 +55,7 @@ Formulários / Rafael / n8n ──► POST /api/v1/hooks/{id}  (token por webhoo
    `tenant_isolation` com a função `dx_tenant_ok()`. A aplicação liga-se com a role `dx_app`, **sem
    BYPASSRLS**; mesmo um erro de código não devolve dados de outra empresa. Os testes confirmam leitura e escrita
    recusadas ao nível da base de dados. As tabelas `companies` e `custom_fields` (migração `0003`) e `tasks`, `meetings`, `report_templates`, `goals`
-   (migração `0004`) têm a mesma política.
+   (migração `0004`) e as 10 tabelas da Fase 4 (migração `0005`) têm a mesma política.
 3. **Relatórios multicliente**: o servidor valida cada empresa pedida (Super Administrador: todas; Gestor de
    Conta: apenas as atribuídas; restantes: só a própria) e calcula cada uma numa transação com o RLS limitado a
    essa empresa.
@@ -65,6 +70,15 @@ Formulários / Rafael / n8n ──► POST /api/v1/hooks/{id}  (token por webhoo
 - Auditoria de alterações relevantes (quem, quando, o quê, IP).
 - Contentores sem root; PostgreSQL, Redis, Qdrant e Ollama sem portas publicadas.
 - A IA (Fase 9) nunca executará SQL gerado pelo modelo; só ferramentas predefinidas e com permissões.
+- **Endpoints públicos** (`/api/v1/public/…`: tracking e formulários): identificam a chave pública com o RLS em
+  modo de sistema e, logo a seguir, limitam o RLS à empresa dona; limite de pedidos por IP e por chave; tamanho
+  máximo do pedido; domínios autorizados (Origin/Referer e `frame-ancestors`); CSP com nonce nas páginas dos
+  formulários; nada é guardado sem consentimento.
+- **API dos agentes** (`/api/v1/agent/…`): token Bearer por empresa, permissões por ação, cada ação numa
+  transação própria e sempre registada; o agente só move para fases abertas e é bloqueado quando a conversa foi
+  assumida. Isento de CSRF por não usar cookies.
+- **Documentos**: extensão permitida confirmada pelos primeiros bytes, limite de tamanho, nome de ficheiro
+  saneado, caminho sem travessia de diretórios, download como anexo com `nosniff` e CSP `sandbox`.
 
 ## Frontend (`frontend/src`)
 

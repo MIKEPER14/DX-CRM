@@ -22,6 +22,11 @@ resumido em PLAN.md. Interface e documentação em **Português de Portugal**; m
 - Conceitos separados: Contact (pessoa) · Lead (cada entrada + atribuição) · Opportunity (negócio no Kanban) · Activity (histórico).
 - Concorrência: `Opportunity.version` (bloqueio otimista, 409 em conflito).
 - Escritas exigem cabeçalho `X-DX-CSRF: 1`; sessão em cookie httpOnly `dx_session` (JWT).
+- Endpoints públicos (`/api/v1/public/…`, tracking e formulários) identificam a chave com bypass e limitam logo o RLS
+  à empresa dona; a API dos agentes (`/api/v1/agent/…`, token Bearer `dxa_…`) regista todas as ações em `agent_actions`
+  e nunca dá acesso direto à base de dados. Ambos estão isentos de CSRF (sem cookies).
+- Conversões offline só em modo de teste até haver credenciais; nunca enviar eventos reais às plataformas.
+- Ficheiros carregados: `services/storage.py` (validação por conteúdo, `UPLOADS_DIR/<empresa>/<uuid>`).
 - `frontend/src`: React Router, TanStack Query, dnd-kit, Recharts, componentes em `components/ui`.
 
 ## Comandos

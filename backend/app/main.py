@@ -4,16 +4,23 @@ from fastapi.responses import JSONResponse
 from .config import get_settings
 from .routers import (
     admin,
+    agent_api,
     agenda,
+    agents,
     auth,
     bi,
+    capture,
     companies,
+    conversions,
     custom_fields,
     dashboard,
     data_io,
+    documents,
     leads,
     opportunities,
     pipelines,
+    proposals,
+    public,
     system,
     webhooks,
 )
@@ -25,8 +32,9 @@ app = FastAPI(
     title="DX-CRM API",
     description="API do DX-CRM by Digital Xperience. Autenticação por cookie de sessão; "
     "pedidos de escrita exigem o cabeçalho `X-DX-CSRF: 1`. A receção de leads em `/api/v1/hooks/{id}` "
-    "usa o token do webhook.",
-    version="0.3.0",
+    "usa o token do webhook. A API de agentes (`/api/v1/agent/...`) usa `Authorization: Bearer dxa_...`. "
+    "Os endpoints `/api/v1/public/...` servem o script de tracking e os formulários alojados.",
+    version="0.4.0",
     docs_url="/docs",
     openapi_url="/openapi.json",
 )
@@ -37,13 +45,17 @@ async def security_headers(request: Request, call_next):
     path = request.url.path
     # Proteção CSRF: pedidos de escrita autenticados por cookie exigem um cabeçalho personalizado,
     # que um site de terceiros não consegue enviar sem autorização CORS (que não é concedida).
-    if request.method in UNSAFE and path.startswith(API) and not path.startswith(f"{API}/hooks/"):
+    # Exceções: receção de webhooks (token próprio), API de agentes (Bearer, sem cookies) e endpoints públicos.
+    exempt = path.startswith((f"{API}/hooks/", f"{API}/agent/", f"{API}/public/"))
+    if request.method in UNSAFE and path.startswith(API) and not exempt:
         if request.headers.get("x-dx-csrf") != "1":
             return JSONResponse({"detail": "Pedido rejeitado (CSRF)."}, status_code=403)
     response = await call_next(request)
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
-    response.headers.setdefault("X-Frame-Options", "DENY")
+    # Os formulários alojados podem ser incorporados (iframe) nos domínios autorizados via CSP frame-ancestors.
+    if not path.startswith(f"{API}/public/forms/"):
+        response.headers.setdefault("X-Frame-Options", "DENY")
     return response
 
 
@@ -60,6 +72,13 @@ for r in (
     dashboard.router,
     agenda.router,
     bi.router,
+    capture.router,
+    public.router,
+    agents.router,
+    agent_api.router,
+    conversions.router,
+    proposals.router,
+    documents.router,
     admin.router,
     system.router,
 ):

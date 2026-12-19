@@ -69,6 +69,35 @@ enviar também os metadados; os campos em `fields.*` são lidos automaticamente.
 Nó **HTTP Request**: método POST, URL do webhook, cabeçalho `X-DX-Webhook-Token`, corpo JSON com os campos acima.
 Envie `Idempotency-Key` com o ID do evento de origem para evitar duplicados em repetições.
 
+## Agente Rafael — API (recomendado)
+
+O Rafael continua um projeto independente: liga-se apenas pela API, **nunca à base de dados**. Um administrador
+cria uma chave em **Rafael IA → Chaves de API** (escolhendo a empresa no topo). O token `dxa_…` só é mostrado uma
+vez; guarde-o numa variável de ambiente do Rafael. Pode ser rodado ou desativado a qualquer momento.
+
+- Base: `<endereço do DX-CRM>/api/v1/agent` · cabeçalho `Authorization: Bearer dxa_…` · JSON.
+- Todas as ações ficam em **Registo de ações** (ok, recusada, erro). Limite de pedidos por chave.
+
+| Método e caminho | Permissão | Corpo / notas |
+|---|---|---|
+| `GET /me` | — | chave, empresa e permissões |
+| `GET /pipelines` | — | funis e fases (`kind`: open/won/lost) |
+| `GET /contacts/lookup?email=…` ou `?phone=…` | `contacts:read` | devolve `agent_paused` |
+| `GET /conversations/{conversation_id}` | — | `{known, paused, contact_id}` |
+| `POST /leads` | `leads:create` | mesmo formato do webhook (ver tabela abaixo); `lead_score` só com `score:update` |
+| `PATCH /contacts/{id}` | `contacts:update` | first_name, last_name, email, phone, whatsapp, company_name, website, location… |
+| `POST /opportunities/{id}/qualify` | `opportunities:qualify` | `{qualification: {...}, lead_score?}` |
+| `POST /opportunities/{id}/score` | `score:update` | `{lead_score: 0-100, reason?}` |
+| `POST /opportunities/{id}/notes` | `notes:create` | `{text}` |
+| `POST /opportunities/{id}/move` | `opportunities:move` | `{stage_id` ou `stage_name, reason?}` — só fases abertas |
+| `POST /meeting-requests` | `meetings:request` | `{opportunity_id, preferred_times[], notes?}` — cria tarefa de alta prioridade para o comercial confirmar; não marca a reunião |
+| `POST /tasks` | `tasks:create` | `{title, description?, type?, priority?, due_at?, opportunity_id` ou `contact_id}` |
+| `POST /opportunities/{id}/assign` | `contacts:assign` | `{owner_id?, reason?}` — sem `owner_id` usa a rotação da chave |
+
+**Conversa assumida por um comercial**: as respostas incluem `agent_paused: true`. O Rafael deve deixar de
+responder automaticamente a esse contacto; `move` e `assign` são recusados com `409` até o comercial carregar em
+**Retomar agente**. Consulte `GET /conversations/{id}` antes de responder.
+
 ## Agente Rafael (via webhook do tipo "rafael")
 
 O Rafael é um projeto independente e **não acede à base de dados**. Cria-se um webhook com tipo `rafael`;
@@ -86,12 +115,45 @@ o Rafael envia, além dos dados de contacto:
 Estes campos aparecem no separador **IA** da ficha do contacto e em **Rafael IA**. Uma segunda conversa do
 mesmo contacto atualiza a qualificação sem duplicar a oportunidade.
 
+## Tracking do site
+
+Script: `<script async src="<PUBLIC_BASE_URL>/api/v1/public/track.js" data-site="dxs_…"></script>` (copiado em
+**Tracking e UTMs**), no `<head>` ou numa tag HTML personalizada do GTM.
+
+- Guarda no navegador (90 dias) o identificador do visitante e a primeira/última origem: utm_source, utm_medium,
+  utm_campaign, utm_content, utm_term, gclid, gbraid, wbraid, fbclid, campaign_id, ad_id, adset_id, página de
+  entrada e referência.
+- **Consentimento**: com "Exigir consentimento", nada é enviado sem `analytics`; os click IDs só com `ads`. Lê o
+  Consent Mode do Google no `dataLayer` (`analytics_storage`, `ad_storage`) ou recebe
+  `dxTrack('consent', {analytics: true, ads: true})` do banner de cookies.
+- Acrescenta campos ocultos (`dx_visitor_id`, `utm_*`, `gclid`…) aos formulários da página; os webhooks e os
+  formulários do DX-CRM usam-nos para ligar as visitas à lead.
+- O servidor só aceita visitas dos domínios autorizados e limita pedidos por IP.
+
+## Formulários do DX-CRM
+
+Código de incorporação (em **Formulários → Código e pré-visualização**):
+`<script async src="<PUBLIC_BASE_URL>/api/v1/public/forms/dxf_…/embed.js"></script>` — cria um iframe, passa
+UTMs/click IDs/visitante e ajusta a altura. Alternativas: iframe simples ou link direto. Proteções: domínios
+autorizados (`frame-ancestors`), campo isco anti-spam, limite de envios por IP e deduplicação de reenvios.
+
+> Enquanto `PUBLIC_BASE_URL` apontar para `localhost`, o tracking e os formulários só funcionam no próprio
+> computador. A publicação na Internet (HTTPS, reverse proxy) está prevista na Fase 10.
+
+## Conversões offline (Google Ads e Meta CAPI) — modo de teste
+
+Configuração em **Conversões offline**. Eventos: **qualificada** (fase marcada como marco de qualificação) e
+**ganha**. Regras: consentimento de marketing obrigatório; Google exige gclid/gbraid/wbraid; Meta usa email e
+telefone em SHA-256 e `fbc` a partir do fbclid; cada evento de cada oportunidade é preparado uma única vez
+(`{oportunidade}:{evento}`). Em modo de teste o evento fica com o estado "Teste" e o conteúdo que seria enviado; o
+modo de produção é recusado até haver credenciais (Fase 5).
+
 ## Calendários
 
 - **Exportação .ics** (disponível): cada reunião pode ser descarregada e importada no Google Calendar, Outlook
   ou Apple Calendar.
 - **Google Calendar** e **Outlook** (pendentes): conectores criados em Integrações; a sincronização exige
-  credenciais OAuth e fica para a Fase 4.
+  credenciais OAuth e fica para a Fase 5.
 
 ## Integrações pendentes
 

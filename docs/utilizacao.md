@@ -119,6 +119,49 @@ como template para reutilizar ou duplicar. Dados de demonstração são assinala
 - **Rentabilidade**: investimento, leads, ganhos, receita, CPL, CPA e ROAS por campanha ou origem.
 - **Vendas**: negócios ganhos no período, evolução mensal e lista detalhada.
 
+## Propostas
+
+Menu **CRM → Propostas** ou separador **Propostas** da ficha do contacto. Cada proposta pertence a uma
+oportunidade e recebe o número `PROP-AAAA-NNNN`. Linhas com quantidade, preço, desconto (%) e IVA (0, 6, 13 ou
+23 %); os totais são calculados no servidor. Estados: Rascunho → Enviada → Aceite/Recusada (com nota da decisão);
+"Expirada" aparece quando a validade passa sem decisão. Só os rascunhos são editáveis. O DX-CRM **não envia
+emails**: descarregue o PDF, envie-o pelo seu email e marque a proposta como enviada.
+
+## Documentos e campo "Ficheiros"
+
+Separador **Documentos** na ficha do contacto (pode associar a uma oportunidade) e na ficha da empresa.
+Formatos aceites: PDF, imagens, Office/LibreOffice, CSV e TXT, até 15 MB (`MAX_UPLOAD_MB`). O conteúdo é
+verificado e os ficheiros ficam no volume `uploads` (incluído nas cópias de segurança). Só o autor ou um
+administrador elimina. O tipo de campo personalizado **Ficheiros** permite anexar até 10 documentos a um campo;
+retirar um ficheiro do campo não o apaga do separador Documentos.
+
+## Formulários (administradores)
+
+**Marketing digital → Formulários**: crie o formulário (campos, consentimento, mensagem de sucesso ou página de
+agradecimento, funil/coluna de destino, comerciais em rotação) e copie o código em **Código e pré-visualização**.
+O script recomendado ajusta a altura e passa as UTMs, gclid/fbclid e o visitante do tracking. Indique os domínios
+do site em "Domínios autorizados". Atenção: enviar a pré-visualização cria uma lead real.
+
+## Tracking e UTMs (administradores)
+
+**Marketing digital → Tracking e UTMs**: crie um site, copie o código para o `<head>` (ou uma tag HTML no GTM) e
+indique os domínios. Com "Exigir consentimento", nada é registado sem autorização do banner de cookies. A ficha
+do contacto mostra a primeira e a última visita (separador Origem e Atribuição).
+
+## Conversões offline (administradores)
+
+**Marketing digital → Conversões offline**: configure as ações do Google Ads e os eventos da Meta. Quando uma
+oportunidade chega à fase qualificada ou é ganha, o evento é preparado **em modo de teste** (não é enviado).
+Use "Pré-visualizar" para ver o que seria enviado e porquê um evento seria ignorado (sem consentimento, sem gclid…).
+O envio real fica para a Fase 5, com as credenciais das plataformas.
+
+## Rafael IA
+
+**Inteligência Artificial → Rafael IA**: leads recebidas do Rafael e, para administradores, chaves de API
+(permissões, funil de entrada, comerciais em rotação; o token só é mostrado uma vez), conversas, registo de ações
+e referência da API. Na ficha do contacto, separador **Inteligência Artificial**, qualquer comercial pode
+**Assumir conversa**: o Rafael fica em pausa para esse contacto até alguém carregar em **Retomar agente**.
+
 ## Módulos futuros
 
 Os itens do menu marcados com o número da fase abrem a página "Módulo ainda não disponível" — não têm
