@@ -27,6 +27,7 @@ export interface Stage {
   max_days: number | null;
   required_fields: string[];
   loss_reasons: string[];
+  default_owner_id: string | null;
   archived: boolean;
 }
 export interface Pipeline {
@@ -36,6 +37,7 @@ export interface Pipeline {
   is_default: boolean;
   archived: boolean;
   card_fields: string[];
+  allowed_user_ids: string[];
   is_demo: boolean;
   stages: Stage[];
 }
@@ -45,6 +47,7 @@ export interface Opportunity {
   title: string;
   contact_id: string;
   contact_name: string | null;
+  company_id: string | null;
   company_name: string | null;
   email: string | null;
   phone: string | null;
@@ -74,6 +77,7 @@ export interface Opportunity {
   closed_at: string | null;
   overdue: boolean;
   attribution: Record<string, string>;
+  custom: CustomValues;
   ai_qualification: Record<string, unknown>;
   version: number;
   is_demo: boolean;
@@ -126,6 +130,7 @@ export interface Contact {
   email: string | null;
   phone: string | null;
   whatsapp: string | null;
+  company_id: string | null;
   company_name: string | null;
   nif: string | null;
   website: string | null;
@@ -134,6 +139,7 @@ export interface Contact {
   sector: string | null;
   tags: string[];
   notes: string | null;
+  custom: CustomValues;
   consent_marketing: boolean | null;
   consent_at: string | null;
   first_source: string | null;
@@ -154,4 +160,66 @@ export interface HistoryItem {
   user_name: string | null;
   created_at: string;
   opportunity_id?: string | null;
+}
+
+export type CustomValue = string | number | boolean | string[] | null;
+export type CustomValues = Record<string, CustomValue>;
+export type CustomEntity = "contact" | "company" | "opportunity";
+export type CustomFieldType =
+  | "text"
+  | "textarea"
+  | "number"
+  | "currency"
+  | "date"
+  | "select"
+  | "multiselect"
+  | "checkbox"
+  | "url"
+  | "formula";
+export interface CustomField {
+  id: string;
+  entity: CustomEntity;
+  key: string;
+  label: string;
+  type: CustomFieldType;
+  options: string[];
+  formula: string | null;
+  required: boolean;
+  hidden: boolean;
+  archived: boolean;
+  position: number;
+  pipeline_id: string | null;
+  is_demo: boolean;
+}
+export interface Company {
+  id: string;
+  tenant_id: string;
+  name: string;
+  nif: string | null;
+  website: string | null;
+  email: string | null;
+  phone: string | null;
+  sector: string | null;
+  size: string | null;
+  location: string | null;
+  postal_code: string | null;
+  owner_id: string | null;
+  owner_name: string | null;
+  tags: string[];
+  notes: string | null;
+  custom: CustomValues;
+  is_demo: boolean;
+  created_at: string;
+  contacts_count?: number;
+  open_opportunities?: number;
+  open_value?: number;
+  won_value?: number;
+}
+export interface UserRow {
+  id: string;
+  name: string;
+  email: string;
+  role: Role;
+  tenant_id: string | null;
+  is_active: boolean;
 }

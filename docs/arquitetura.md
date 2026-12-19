@@ -34,6 +34,11 @@ Formulários / Rafael / n8n ──► POST /api/v1/hooks/{id}  (token por webhoo
   **Opportunity** (negócio no Kanban, `version` para bloqueio otimista) → **Activity** (histórico).
 - **Webhook** / **WebhookEvent** (registo de cada pedido e chave de idempotência), **MarketingMetric** (investimento e métricas por plataforma),
   **Dashboard** (layouts guardados), **UserTenantAccess** (empresas do Gestor de Conta), **AuditLog**.
+- **Company** (conta B2B) ← `Contact.company_id` (o `company_name` do contacto é mantido sincronizado).
+- **CustomField** (definição por empresa e entidade; valores em `custom` JSONB). Fórmulas analisadas com `ast`
+  numa lista restrita de operações (sem `eval`), avaliadas no servidor.
+- `Pipeline.allowed_user_ids` (vazio = toda a equipa; administradores veem sempre tudo) e
+  `Stage.default_owner_id` (responsável atribuído quando a oportunidade entra na coluna sem responsável).
 
 ## Isolamento multiempresa
 
@@ -41,7 +46,7 @@ Formulários / Rafael / n8n ──► POST /api/v1/hooks/{id}  (token por webhoo
 2. **Base de dados**: Row Level Security em todas as tabelas com `tenant_id` (migração `0002`), política
    `tenant_isolation` com a função `dx_tenant_ok()`. A aplicação liga-se com a role `dx_app`, **sem
    BYPASSRLS**; mesmo um erro de código não devolve dados de outra empresa. Os testes confirmam leitura e escrita
-   recusadas ao nível da base de dados.
+   recusadas ao nível da base de dados. As tabelas `companies` e `custom_fields` (migração `0003`) têm a mesma política.
 
 ## Segurança
 

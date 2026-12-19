@@ -63,7 +63,7 @@ export const NAV: NavSection[] = [
     items: [
       { label: "Leads", to: "/leads", icon: UserRound },
       { label: "Contactos", to: "/contactos", icon: Contact },
-      { label: "Empresas", to: "/m/empresas", icon: Building2, phase: 2 },
+      { label: "Empresas", to: "/empresas", icon: Building2 },
       { label: "Funil Comercial", to: "/funil", icon: Columns3 },
       { label: "Oportunidades", to: "/oportunidades", icon: Briefcase },
       { label: "Propostas", to: "/m/propostas", icon: FileText, phase: 3 },
@@ -127,7 +127,7 @@ export const NAV: NavSection[] = [
       { label: "Auditoria e Segurança", to: "/admin/auditoria", icon: ShieldCheck, adminOnly: true },
       { label: "Configurações", to: "/configuracoes", icon: Cog },
       { label: "Permissões", to: "/m/permissoes", icon: KeyRound, phase: 10 },
-      { label: "Campos personalizados", to: "/m/campos", icon: Link2, phase: 2 },
+      { label: "Campos personalizados", to: "/admin/campos", icon: Link2 },
     ],
   },
 ];

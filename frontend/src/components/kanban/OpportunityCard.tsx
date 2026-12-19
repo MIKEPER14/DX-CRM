@@ -5,6 +5,8 @@ import { Avatar, Badge, Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, M
 import { SOURCE_LABELS, fmtDate, fmtEUR, fmtRelativeDays, label } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { Opportunity, Stage } from "@/lib/types";
+import { useCustomFields } from "@/lib/hooks";
+import { formatCustom } from "@/components/custom/CustomFieldsForm";
 
 const PRIORITY: Record<string, string> = {
   alta: "bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-300",
@@ -39,6 +41,8 @@ export function CardBody({
   dragging?: boolean;
 }) {
   const show = (k: string) => fields.includes(k);
+  const { data: allCustom } = useCustomFields("opportunity");
+  const customDefs = fields.some((k) => k.startsWith("custom:")) ? (allCustom ?? []) : [];
   return (
     <div
       className={cn(
@@ -123,6 +127,11 @@ export function CardBody({
           </div>
         )}
         {show("last_interaction") && o.last_interaction_at && <div className="text-muted">Última interação: {fmtDate(o.last_interaction_at)}</div>}
+        {customDefs
+          .filter((f) => show(`custom:${f.key}`) && o.custom?.[f.key] !== undefined && o.custom?.[f.key] !== null)
+          .map((f) => (
+            <div key={f.key} className="truncate text-muted">{f.label}: <span className="text-[var(--text)]">{formatCustom(f, o.custom[f.key])}</span></div>
+          ))}
         <div className="flex flex-wrap items-center gap-1 pt-1">
           {show("priority") && <Badge className={PRIORITY[o.priority]}>{PRIORITY_LABEL[o.priority]}</Badge>}
           {show("tags") && o.tags.slice(0, 3).map((t) => <Badge key={t}>#{t}</Badge>)}

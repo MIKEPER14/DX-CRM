@@ -4,7 +4,7 @@ import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, us
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { Button, Dialog, Field, Input, Select, Textarea } from "@/components/ui";
-import { useFacets, useRequirable } from "@/lib/hooks";
+import { useCustomFields, useFacets, useRequirable, useTenantUsers } from "@/lib/hooks";
 import type { Stage } from "@/lib/types";
 
 export const MILESTONES: Record<string, string> = {
@@ -25,6 +25,7 @@ export type StageForm = {
   max_days: string;
   required_fields: string[];
   loss_reasons: string;
+  default_owner_id: string;
 };
 
 export function StageDialog({
@@ -41,7 +42,8 @@ export function StageDialog({
   busy?: boolean;
 }) {
   const { data: meta } = useRequirable();
-  const [f, setF] = useState<StageForm>({ name: "", color: "#FF6600", kind: "open", milestone: "", probability: 10, max_days: "", required_fields: [], loss_reasons: "" });
+  const { data: users } = useTenantUsers(open);
+  const [f, setF] = useState<StageForm>({ name: "", color: "#FF6600", kind: "open", milestone: "", probability: 10, max_days: "", required_fields: [], loss_reasons: "", default_owner_id: "" });
   useEffect(() => {
     if (open)
       setF(
@@ -55,8 +57,9 @@ export function StageDialog({
               max_days: stage.max_days?.toString() ?? "",
               required_fields: stage.required_fields,
               loss_reasons: stage.loss_reasons.join("\n"),
+              default_owner_id: stage.default_owner_id ?? "",
             }
-          : { name: "", color: "#FF6600", kind: "open", milestone: "", probability: 10, max_days: "", required_fields: [], loss_reasons: "" },
+          : { name: "", color: "#FF6600", kind: "open", milestone: "", probability: 10, max_days: "", required_fields: [], loss_reasons: "", default_owner_id: "" },
       );
   }, [open, stage]);
   const toggleReq = (k: string) =>
@@ -97,7 +100,13 @@ export function StageDialog({
         <Field label="Tempo máximo na fase (dias)" hint="Ultrapassado, o cartão é assinalado em atraso.">
           <Input type="number" min={1} value={f.max_days} placeholder="Sem limite" onChange={(e) => setF({ ...f, max_days: e.target.value })} />
         </Field>
-        <Field label="Marco comercial (para indicadores)" className="sm:col-span-2">
+        <Field label="Responsável automático" hint="Atribuído às oportunidades sem comercial que entrem nesta coluna.">
+          <Select value={f.default_owner_id} onChange={(e) => setF({ ...f, default_owner_id: e.target.value })}>
+            <option value="">Nenhum</option>
+            {users?.filter((u) => u.role !== "viewer").map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
+          </Select>
+        </Field>
+        <Field label="Marco comercial (para indicadores)">
           <Select value={f.milestone} onChange={(e) => setF({ ...f, milestone: e.target.value })}>
             <option value="">Nenhum</option>
             {Object.entries(MILESTONES).map(([k, v]) => (
@@ -337,15 +346,23 @@ export function CardFieldsDialog({
   value,
   onSave,
   busy,
+  pipelineId,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
   value: string[];
   onSave: (v: string[]) => void;
   busy?: boolean;
+  pipelineId?: string;
 }) {
   const [sel, setSel] = useState<string[]>(value);
   useEffect(() => setSel(value), [open, value]);
+  const { data: custom } = useCustomFields("opportunity");
+  const options: [string, string][] = [
+    ...Object.entries(CARD_FIELDS),
+    ...(custom ?? []).filter((f) => f.type !== "formula" && (!pipelineId || !f.pipeline_id || f.pipeline_id === pipelineId))
+      .map((f) => [`custom:${f.key}`, `${f.label} (personalizado)`] as [string, string]),
+  ];
   return (
     <Dialog
       open={open}
@@ -360,7 +377,7 @@ export function CardFieldsDialog({
       }
     >
       <div className="grid grid-cols-2 gap-2">
-        {Object.entries(CARD_FIELDS).map(([k, v]) => (
+        {options.map(([k, v]) => (
           <label key={k} className="flex cursor-pointer items-center gap-2 rounded-lg border px-2 py-1.5 text-sm">
             <input type="checkbox" className="accent-[#FF6600]" checked={sel.includes(k)} onChange={() => setSel(sel.includes(k) ? sel.filter((x) => x !== k) : [...sel, k])} />
             {v}

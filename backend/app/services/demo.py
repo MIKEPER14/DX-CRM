@@ -280,6 +280,8 @@ def seed_demo(db: Session, password: str, seed: int = 42) -> dict:
             o.next_action = rng.choice(["Ligar ao cliente", "Enviar proposta", "Confirmar reunião", None])
             if o.next_action:
                 o.next_action_at = now + timedelta(days=rng.uniform(-4, 10))
+            if outcome == "open" and rng.random() < 0.7:
+                o.expected_close_date = (now + timedelta(days=rng.uniform(2, 50))).date()
         db.add(o)
         db.flush()
         lead.opportunity_id = o.id

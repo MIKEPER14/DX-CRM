@@ -1,4 +1,4 @@
-# Manual de utilização — DX-CRM (Fase 1)
+# Manual de utilização — DX-CRM (Fases 1 e 2)
 
 ## Entrar
 
@@ -34,9 +34,34 @@ demonstração aparecem com a faixa **DEMONSTRAÇÃO**.
 ## Leads
 
 Lista de todas as entradas (formulários, webhooks, Rafael, manual) com filtros por estado, origem, canal,
-responsável e período. Clique numa lead para abrir a ficha do contacto com separadores Geral, Oportunidades,
-Histórico, Origem (UTM, gclid, fbclid…), IA (qualificação do Rafael) e Consentimentos. **Nova lead** cria
-contacto, lead e oportunidade de uma só vez.
+responsável e período. Clique numa lead para abrir a ficha com 12 separadores: Informação Geral (com campos
+personalizados), Histórico, Conversas, Oportunidades (editar valor, data prevista de fecho, próxima ação e campos
+personalizados), Tarefas, Reuniões, Documentos, Propostas, Vendas, IA, Origem e Atribuição e Consentimentos.
+Os separadores de módulos ainda não disponíveis indicam a fase em que chegam. **Nova lead** cria contacto, lead e
+oportunidade de uma só vez.
+
+## Contactos: importar e exportar
+
+- **Exportar** (Contactos, Empresas, Oportunidades, Funil): CSV (separador `;`, abre no Excel) ou Excel `.xlsx`.
+- **Importar** (Contactos): carregue um CSV ou Excel (até 5 MB / 5000 linhas), confirme o mapeamento das colunas
+  (sugerido automaticamente, incluindo campos personalizados), escolha opcionalmente um funil e coluna para criar
+  oportunidades e etiquetas. Clique **Simular** para ver o resultado sem gravar; só depois fica disponível
+  **Importar**. Contactos existentes (mesmo email/telefone) são atualizados, não duplicados.
+
+## Empresas
+
+Contas B2B que agrupam os contactos da mesma organização. A lista mostra contactos, oportunidades abertas,
+pipeline aberto e vendas ganhas. Na ficha pode editar os dados (NIF, setor, dimensão, website…), ligar contactos e
+ver as oportunidades. Escrever um nome de empresa num contacto liga-o à empresa existente ou cria-a. Uma empresa
+só pode ser eliminada sem contactos ligados.
+
+## Campos personalizados
+
+Em **Administração → Campos personalizados** (administradores) crie campos para contactos, empresas ou
+oportunidades: texto, texto longo, número, moeda, data, lista, seleção múltipla, checkbox, URL e fórmula
+(ex.: `mensalidade * duracao_meses`, só com + − × ÷ e campos numéricos). Arraste para ordenar, use o olho para
+ocultar e arquive campos que já não usa (podem ser repostos). Campos de oportunidade podem aplicar-se só a um
+funil e podem ser mostrados nos cartões do Kanban.
 
 ## Funil Comercial (Kanban)
 
@@ -49,6 +74,12 @@ contacto, lead e oportunidade de uma só vez.
 - **Campos do cartão**: escolha que informação aparece em cada cartão.
 - Pode ter vários funis por empresa, duplicá-los e definir o funil predefinido.
 - A vista **Lista** permite mover várias oportunidades de uma vez, com pré-visualização antes de confirmar.
+- A vista **Tabela** mostra as oportunidades em colunas ordenáveis (incluindo campos personalizados) e a vista
+  **Calendário** distribui-as por data prevista de fecho ou data da próxima ação.
+- **Permissões do funil** (menu ⋯): toda a equipa ou apenas utilizadores selecionados. Administradores e
+  gestores de conta veem sempre todos os funis.
+- Em cada coluna pode definir um **responsável automático**, atribuído às oportunidades sem responsável que
+  entram nessa coluna.
 
 ## Webhooks
 

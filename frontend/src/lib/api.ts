@@ -51,3 +51,42 @@ export async function api<T = unknown>(
   }
   return data as T;
 }
+
+function headersFor(tenant?: string | null) {
+  const headers: Record<string, string> = { "X-DX-CSRF": "1" };
+  const t = tenant !== undefined ? tenant : activeTenant;
+  if (t) headers["X-DX-Tenant"] = t;
+  return headers;
+}
+
+async function fail(res: Response): Promise<never> {
+  const data = await res.json().catch(() => null);
+  const detail = data?.detail;
+  const msg = typeof detail === "string" ? detail : detail?.message ?? "Ocorreu um erro inesperado.";
+  if (res.status === 401) window.dispatchEvent(new Event("dx:unauthorized"));
+  throw new ApiError(res.status, msg, detail);
+}
+
+/** Envio de ficheiros (multipart). */
+export async function apiUpload<T = unknown>(path: string, form: FormData): Promise<T> {
+  const res = await fetch(`/api/v1${path}`, { method: "POST", headers: headersFor(), credentials: "same-origin", body: form });
+  if (!res.ok) return fail(res);
+  return (await res.json()) as T;
+}
+
+/** Descarrega um ficheiro gerado pela API (exportações), mantendo a empresa ativa. */
+export async function apiDownload(path: string, query?: Query) {
+  const res = await fetch(`/api/v1${path}${qs(query)}`, { headers: headersFor(), credentials: "same-origin" });
+  if (!res.ok) return fail(res);
+  const blob = await res.blob();
+  const cd = res.headers.get("Content-Disposition") ?? "";
+  const name = /filename="([^"]+)"/.exec(cd)?.[1] ?? "exportacao";
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}

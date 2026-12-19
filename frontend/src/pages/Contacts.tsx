@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router";
-import { Contact as ContactIcon } from "lucide-react";
-import { Badge, Card, Empty, Input, PageHeader, Spinner } from "@/components/ui";
+import { Contact as ContactIcon, Upload } from "lucide-react";
+import { Badge, Button, Card, Empty, Input, PageHeader, Spinner } from "@/components/ui";
+import { ExportMenu } from "@/components/io/ExportMenu";
+import { ImportDialog } from "@/components/io/ImportDialog";
 import { Pagination } from "@/components/Pagination";
 import { ContactDrawer } from "@/components/leads/ContactDrawer";
 import { api } from "@/lib/api";
@@ -11,7 +13,8 @@ import type { Contact, Paged } from "@/lib/types";
 import { useSession } from "@/state/session";
 
 export default function ContactsPage() {
-  const { tenantId } = useSession();
+  const { tenantId, canWrite } = useSession();
+  const [importing, setImporting] = useState(false);
   const [params, setParams] = useSearchParams();
   const [search, setSearch] = useState("");
   const [debounced, setDebounced] = useState("");
@@ -31,7 +34,18 @@ export default function ContactsPage() {
   });
   return (
     <div>
-      <PageHeader title="Contactos" subtitle="Pessoas únicas, deduplicadas por email e telefone. Uma pessoa pode ter várias leads e oportunidades." />
+      <PageHeader
+        title="Contactos"
+        subtitle="Pessoas únicas, deduplicadas por email e telefone. Uma pessoa pode ter várias leads e oportunidades."
+        actions={
+          canWrite && tenantId ? (
+            <>
+              <ExportMenu path="/export/contacts" query={{ search: debounced || undefined }} />
+              <Button onClick={() => setImporting(true)}><Upload className="h-4 w-4" /> Importar</Button>
+            </>
+          ) : undefined
+        }
+      />
       <Input placeholder="Pesquisar nome, email, telefone, empresa…" value={search} onChange={(e) => setSearch(e.target.value)} className="mb-3 h-9 w-80" />
       <Card className="overflow-hidden">
         {isLoading ? (
@@ -75,6 +89,7 @@ export default function ContactsPage() {
         {data && <Pagination page={page} pageSize={25} total={data.total} onPage={setPage} />}
       </Card>
       <ContactDrawer contactId={drawer} onClose={() => setParams({})} />
+      <ImportDialog open={importing} onOpenChange={setImporting} />
     </div>
   );
 }
