@@ -1,0 +1,422 @@
+"""Modelo de dados do DX-CRM.
+
+Separação de conceitos (ver docs/arquitetura.md):
+- Contact: a pessoa (única por empresa, deduplicada por email/telefone).
+- Lead: cada entrada/conversão recebida (formulário, WhatsApp, Rafael...), com a sua atribuição.
+- Opportunity: o negócio comercial no funil Kanban. Uma pessoa pode ter várias.
+- Activity: histórico (mudanças de fase, notas, interações).
+"""
+import enum
+import uuid
+from datetime import date, datetime
+from decimal import Decimal
+
+from sqlalchemy import (
+    Boolean,
+    Date,
+    DateTime,
+    Enum,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    Numeric,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+    text,
+)
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+def _uuid_pk():
+    return mapped_column(UUID(as_uuid=True), primary_key=True, server_default=text("gen_random_uuid()"))
+
+
+def _tenant_fk():
+    return mapped_column(UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE"), index=True)
+
+
+def _created():
+    return mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+
+
+class Role(str, enum.Enum):
+    super_admin = "super_admin"
+    account_manager = "account_manager"
+    client_admin = "client_admin"
+    sales = "sales"
+    viewer = "viewer"
+
+
+STAFF_ROLES = {Role.super_admin, Role.account_manager}
+
+
+class StageKind(str, enum.Enum):
+    open = "open"
+    won = "won"
+    lost = "lost"
+
+
+class Milestone(str, enum.Enum):
+    contacted = "contacted"
+    qualified = "qualified"
+    meeting = "meeting"
+    proposal = "proposal"
+    negotiation = "negotiation"
+
+
+class LeadStatus(str, enum.Enum):
+    nova = "nova"
+    contactada = "contactada"
+    qualificada = "qualificada"
+    perdida = "perdida"
+    convertida = "convertida"
+
+
+class OppStatus(str, enum.Enum):
+    open = "open"
+    won = "won"
+    lost = "lost"
+
+
+def _enum(e, name):
+    return Enum(e, name=name, values_callable=lambda x: [i.value for i in x])
+
+
+class Tenant(Base):
+    __tablename__ = "tenants"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    name: Mapped[str] = mapped_column(String(200))
+    slug: Mapped[str] = mapped_column(String(80), unique=True)
+    plan: Mapped[str] = mapped_column(String(40), default="standard")
+    sector: Mapped[str | None] = mapped_column(String(120))
+    logo_url: Mapped[str | None] = mapped_column(String(500))
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
+    archived: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = _created()
+
+
+class User(Base):
+    __tablename__ = "users"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE"), index=True, nullable=True
+    )
+    email: Mapped[str] = mapped_column(String(320), unique=True)
+    name: Mapped[str] = mapped_column(String(200))
+    password_hash: Mapped[str] = mapped_column(String(200))
+    role: Mapped[Role] = mapped_column(_enum(Role, "user_role"))
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
+    session_version: Mapped[int] = mapped_column(Integer, default=1)
+    last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = _created()
+
+
+class UserTenantAccess(Base):
+    """Clientes atribuídos a um Gestor de Conta DX."""
+
+    __tablename__ = "user_tenant_access"
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE"), primary_key=True
+    )
+
+
+class Contact(Base):
+    __tablename__ = "contacts"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    first_name: Mapped[str] = mapped_column(String(120), default="")
+    last_name: Mapped[str] = mapped_column(String(120), default="")
+    email: Mapped[str | None] = mapped_column(String(320))
+    phone: Mapped[str | None] = mapped_column(String(40))
+    whatsapp: Mapped[str | None] = mapped_column(String(40))
+    company_name: Mapped[str | None] = mapped_column(String(200))
+    nif: Mapped[str | None] = mapped_column(String(20))
+    website: Mapped[str | None] = mapped_column(String(300))
+    location: Mapped[str | None] = mapped_column(String(200))
+    postal_code: Mapped[str | None] = mapped_column(String(20))
+    sector: Mapped[str | None] = mapped_column(String(120))
+    tags: Mapped[list[str]] = mapped_column(ARRAY(String(60)), default=list, server_default="{}")
+    notes: Mapped[str | None] = mapped_column(Text)
+    custom: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
+    consent_marketing: Mapped[bool | None] = mapped_column(Boolean)
+    consent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    first_source: Mapped[str | None] = mapped_column(String(80))
+    last_source: Mapped[str | None] = mapped_column(String(80))
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = _created()
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+    __table_args__ = (
+        Index("ix_contacts_tenant_email", "tenant_id", "email"),
+        Index("ix_contacts_tenant_phone", "tenant_id", "phone"),
+    )
+
+    @property
+    def full_name(self) -> str:
+        return f"{self.first_name} {self.last_name}".strip() or (self.email or self.phone or "Sem nome")
+
+
+class Pipeline(Base):
+    __tablename__ = "pipelines"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    name: Mapped[str] = mapped_column(String(120))
+    is_default: Mapped[bool] = mapped_column(Boolean, default=False)
+    archived: Mapped[bool] = mapped_column(Boolean, default=False)
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    card_fields: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = _created()
+
+    stages: Mapped[list["Stage"]] = relationship(
+        back_populates="pipeline", order_by="Stage.position", cascade="all, delete-orphan"
+    )
+
+
+class Stage(Base):
+    __tablename__ = "stages"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    pipeline_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("pipelines.id", ondelete="CASCADE"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(120))
+    color: Mapped[str] = mapped_column(String(9), default="#FF6600")
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    kind: Mapped[StageKind] = mapped_column(_enum(StageKind, "stage_kind"), default=StageKind.open)
+    milestone: Mapped[Milestone | None] = mapped_column(_enum(Milestone, "stage_milestone"), nullable=True)
+    probability: Mapped[int] = mapped_column(Integer, default=10)
+    max_days: Mapped[int | None] = mapped_column(Integer)
+    required_fields: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
+    loss_reasons: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
+    archived: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = _created()
+
+    pipeline: Mapped[Pipeline] = relationship(back_populates="stages")
+
+
+class Opportunity(Base):
+    __tablename__ = "opportunities"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    contact_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("contacts.id", ondelete="CASCADE"), index=True
+    )
+    pipeline_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("pipelines.id", ondelete="CASCADE"), index=True
+    )
+    stage_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("stages.id", ondelete="RESTRICT"), index=True
+    )
+    title: Mapped[str] = mapped_column(String(200))
+    value: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=0)
+    owner_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), index=True
+    )
+    status: Mapped[OppStatus] = mapped_column(_enum(OppStatus, "opp_status"), default=OppStatus.open)
+    source: Mapped[str | None] = mapped_column(String(80))
+    campaign: Mapped[str | None] = mapped_column(String(200))
+    priority: Mapped[str] = mapped_column(String(10), default="media")  # baixa | media | alta
+    lead_score: Mapped[int | None] = mapped_column(Integer)
+    tags: Mapped[list[str]] = mapped_column(ARRAY(String(60)), default=list, server_default="{}")
+    lost_reason: Mapped[str | None] = mapped_column(String(200))
+    next_action: Mapped[str | None] = mapped_column(String(300))
+    next_action_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    expected_close_date: Mapped[date | None] = mapped_column(Date)
+    unread_messages: Mapped[int] = mapped_column(Integer, default=0)
+    position: Mapped[float] = mapped_column(Float, default=0)
+    stage_entered_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    last_interaction_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    attribution: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
+    ai_qualification: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
+    version: Mapped[int] = mapped_column(Integer, default=1)
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = _created()
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+    contact: Mapped[Contact] = relationship()
+    stage: Mapped[Stage] = relationship()
+
+    __table_args__ = (Index("ix_opp_stage_position", "stage_id", "position"),)
+
+
+class Lead(Base):
+    """Uma entrada/conversão. Guarda a atribuição de marketing desse momento."""
+
+    __tablename__ = "leads"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    contact_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("contacts.id", ondelete="CASCADE"), index=True
+    )
+    opportunity_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("opportunities.id", ondelete="SET NULL"), index=True
+    )
+    webhook_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("webhooks.id", ondelete="SET NULL")
+    )
+    status: Mapped[LeadStatus] = mapped_column(_enum(LeadStatus, "lead_status"), default=LeadStatus.nova)
+    source: Mapped[str] = mapped_column(String(80), default="desconhecida")  # origem de aquisição
+    channel: Mapped[str] = mapped_column(String(80), default="website")  # canal de comunicação
+    agent: Mapped[str | None] = mapped_column(String(80))  # agente responsável (ex.: rafael)
+    campaign: Mapped[str | None] = mapped_column(String(200))
+    form_name: Mapped[str | None] = mapped_column(String(200))
+    message: Mapped[str | None] = mapped_column(Text)
+    service: Mapped[str | None] = mapped_column(String(200))
+    budget: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+    attribution: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
+    qualification: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
+    lead_score: Mapped[int | None] = mapped_column(Integer)
+    owner_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), index=True
+    )
+    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)
+    first_contacted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    lost_reason: Mapped[str | None] = mapped_column(String(200))
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
+
+    contact: Mapped[Contact] = relationship()
+
+
+class Activity(Base):
+    __tablename__ = "activities"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    contact_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("contacts.id", ondelete="CASCADE"), index=True
+    )
+    opportunity_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("opportunities.id", ondelete="CASCADE"), index=True
+    )
+    user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
+    type: Mapped[str] = mapped_column(String(40))  # stage_changed | note | lead_received | created | updated
+    data: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)
+
+
+class Webhook(Base):
+    __tablename__ = "webhooks"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    public_id: Mapped[str] = mapped_column(String(40), unique=True)
+    secret_encrypted: Mapped[str] = mapped_column(Text)
+    name: Mapped[str] = mapped_column(String(120))
+    kind: Mapped[str] = mapped_column(String(30), default="generic")  # generic | rafael | wordpress | meta
+    form_name: Mapped[str | None] = mapped_column(String(200))
+    source: Mapped[str | None] = mapped_column(String(80))
+    channel: Mapped[str] = mapped_column(String(80), default="website")
+    pipeline_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("pipelines.id", ondelete="CASCADE")
+    )
+    stage_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("stages.id", ondelete="CASCADE"))
+    default_tags: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
+    field_mapping: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
+    assign_owner_ids: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
+    round_robin_index: Mapped[int] = mapped_column(Integer, default=0)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = _created()
+
+
+class WebhookEvent(Base):
+    __tablename__ = "webhook_events"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    webhook_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("webhooks.id", ondelete="CASCADE"), index=True
+    )
+    idempotency_key: Mapped[str] = mapped_column(String(200))
+    status: Mapped[str] = mapped_column(String(20))  # processed | duplicate | error | test
+    payload: Mapped[dict] = mapped_column(JSONB, default=dict)
+    result: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
+    error: Mapped[str | None] = mapped_column(Text)
+    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)
+
+    __table_args__ = (
+        Index(
+            "uq_webhook_event_idem",
+            "webhook_id",
+            "idempotency_key",
+            unique=True,
+            postgresql_where=text("status = 'processed'"),
+        ),
+    )
+
+
+class MarketingMetric(Base):
+    """Métricas diárias por plataforma/campanha (preenchidas pelos conectores ou demo)."""
+
+    __tablename__ = "marketing_metrics"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    day: Mapped[date] = mapped_column(Date, index=True)
+    platform: Mapped[str] = mapped_column(String(40))  # google_ads | meta_ads | linkedin_ads
+    campaign: Mapped[str] = mapped_column(String(200))
+    spend: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=0)
+    impressions: Mapped[int] = mapped_column(Integer, default=0)
+    clicks: Mapped[int] = mapped_column(Integer, default=0)
+    conversions: Mapped[float] = mapped_column(Float, default=0)  # declaradas pela plataforma
+    conversion_value: Mapped[Decimal] = mapped_column(Numeric(14, 2), default=0)
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
+
+    __table_args__ = (UniqueConstraint("tenant_id", "day", "platform", "campaign", name="uq_mm_day"),)
+
+
+class Dashboard(Base):
+    __tablename__ = "dashboards"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(120))
+    layout: Mapped[list] = mapped_column(JSONB, default=list)
+    is_default: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = _created()
+
+
+class AuditLog(Base):
+    __tablename__ = "audit_log"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE"), index=True
+    )
+    user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
+    action: Mapped[str] = mapped_column(String(80))
+    entity: Mapped[str | None] = mapped_column(String(60))
+    entity_id: Mapped[str | None] = mapped_column(String(60))
+    data: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
+    ip: Mapped[str | None] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)
+
+
+# Tabelas isoladas por empresa através de RLS (coluna tenant_id).
+RLS_TABLES = [
+    "contacts",
+    "pipelines",
+    "stages",
+    "opportunities",
+    "leads",
+    "activities",
+    "webhooks",
+    "webhook_events",
+    "marketing_metrics",
+    "user_tenant_access",
+]
