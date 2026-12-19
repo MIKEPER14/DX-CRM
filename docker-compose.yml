@@ -1,0 +1,96 @@
+# DX-CRM — arranque: docker compose up -d --build
+# Os serviços de dados (PostgreSQL, Redis, Qdrant, Ollama) NÃO publicam portas para o exterior.
+# Frontend e backend ficam ligados apenas a 127.0.0.1 (este computador).
+name: dx-crm
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-dxadmin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD no .env}
+      POSTGRES_DB: ${POSTGRES_DB:-dxcrm}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-dxadmin} -d ${POSTGRES_DB:-dxcrm}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    networks: [internal]
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redisdata:/data
+    networks: [internal]
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:-production}
+      DATABASE_URL: postgresql+psycopg://${APP_DB_ROLE:-dx_app}:${APP_DB_PASSWORD:?Defina APP_DB_PASSWORD no .env}@postgres:5432/${POSTGRES_DB:-dxcrm}
+      DATABASE_ADMIN_URL: postgresql+psycopg://${POSTGRES_USER:-dxadmin}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-dxcrm}
+      APP_DB_ROLE: ${APP_DB_ROLE:-dx_app}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD}
+      REDIS_URL: redis://redis:6379/0
+      SECRET_KEY: ${SECRET_KEY:?Defina SECRET_KEY no .env}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?Defina ENCRYPTION_KEY no .env}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      SUPERADMIN_EMAIL: ${SUPERADMIN_EMAIL:-}
+      SUPERADMIN_PASSWORD: ${SUPERADMIN_PASSWORD:-}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-}
+      SEED_DEMO: ${SEED_DEMO:-false}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:3000}
+      TIMEZONE: Europe/Lisbon
+    ports:
+      - "127.0.0.1:8000:8000"
+    networks: [internal]
+
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    depends_on: [backend]
+    ports:
+      - "127.0.0.1:3000:80"
+    networks: [internal]
+
+  # ---- Inteligência Artificial local (Fase 9) — ativar com: docker compose --profile ai up -d
+  qdrant:
+    image: qdrant/qdrant:v1.15.4
+    profiles: ["ai"]
+    restart: unless-stopped
+    volumes:
+      - qdrantdata:/qdrant/storage
+    networks: [internal]
+
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ["ai"]
+    restart: unless-stopped
+    volumes:
+      - ollamadata:/root/.ollama
+    # Para usar a GPU NVIDIA (RTX 5070 Ti) no Docker Desktop/WSL2, descomente:
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices: [{ driver: nvidia, count: all, capabilities: [gpu] }]
+    networks: [internal]
+
+volumes:
+  pgdata:
+  redisdata:
+  qdrantdata:
+  ollamadata:
+
+networks:
+  internal:

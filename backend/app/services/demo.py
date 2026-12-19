@@ -5,6 +5,7 @@ podendo ser removidos sem afetar dados reais. Nenhum nome, email ou telefone cor
 pessoas reais (domínios .example e números fictícios).
 """
 import random
+import unicodedata
 import uuid
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
@@ -157,7 +158,7 @@ def seed_demo(db: Session, password: str, seed: int = 42) -> dict:
         else:
             t = tenants[min(int(rng.random() ** 1.4 * 5), 4)]
             fn, ln = rng.choice(FIRST), rng.choice(LAST)
-            slug = f"{fn}.{ln}.{n}".lower().encode("ascii", "ignore").decode()
+            slug = unicodedata.normalize("NFKD", f"{fn}.{ln}.{n}".lower()).encode("ascii", "ignore").decode()
             contact = Contact(
                 tenant_id=t.id, first_name=fn, last_name=ln, email=f"{slug}@cliente.example",
                 phone=f"+3519{rng.randint(10, 39)}{rng.randint(100000, 999999)}",

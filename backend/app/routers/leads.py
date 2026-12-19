@@ -1,6 +1,7 @@
 """Leads (entradas) e contactos."""
 import uuid
 from datetime import datetime
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, EmailStr, Field
@@ -8,6 +9,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import selectinload
 
 from ..audit import activity
+from ..config import get_settings
 from ..deps import Ctx, get_ctx, writer
 from ..models import Activity, Contact, Lead, LeadStatus, Opportunity, Pipeline, Role, Stage
 from ..serializers import contact_out, lead_out, opportunity_out
@@ -74,6 +76,7 @@ def list_leads(
     to_contact: bool = False,
     source: str | None = None,
     channel: str | None = None,
+    agent: str | None = None,
     campaign: str | None = None,
     owner_id: str | None = None,
     date_from: datetime | None = None,
@@ -97,14 +100,17 @@ def list_leads(
         q = q.where(Lead.source == source)
     if channel:
         q = q.where(Lead.channel == channel)
+    if agent:
+        q = q.where(Lead.agent == agent)
     if campaign:
         q = q.where(Lead.campaign == campaign)
     if owner_id:
         q = q.where(Lead.owner_id == (None if owner_id == "none" else uuid.UUID(owner_id)))
+    tz = ZoneInfo(get_settings().timezone)
     if date_from:
-        q = q.where(Lead.received_at >= date_from)
+        q = q.where(Lead.received_at >= (date_from if date_from.tzinfo else date_from.replace(tzinfo=tz)))
     if date_to:
-        q = q.where(Lead.received_at < date_to)
+        q = q.where(Lead.received_at < (date_to if date_to.tzinfo else date_to.replace(tzinfo=tz)))
     total = ctx.db.scalar(select(func.count()).select_from(q.subquery()))
     rows = ctx.db.scalars(
         q.options(selectinload(Lead.contact)).order_by(Lead.received_at.desc())

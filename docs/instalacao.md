@@ -1,0 +1,96 @@
+# Manual de instalação — DX-CRM
+
+O DX-CRM corre inteiramente em contentores Docker no seu computador ou servidor.
+Nenhum serviço é publicado na Internet: as portas ficam ligadas apenas a `127.0.0.1`.
+
+## Requisitos
+
+| Componente | Notas |
+|---|---|
+| Windows 11 com WSL2, ou Linux (Ubuntu 22.04+) | macOS também funciona com Docker Desktop |
+| Docker Desktop (Windows) ou Docker Engine + Compose v2 (Linux) | `docker compose version` deve responder |
+| Git | para clonar e atualizar |
+| 4 GB de RAM livres | 8 GB+ se ativar o perfil de IA (Ollama + Qdrant) |
+| Ollama (opcional) | só necessário a partir da Fase 9 (IA local) |
+
+## Instalação no Windows 11
+
+```powershell
+cd C:\Projetos
+git clone https://github.com/MIKEPER14/DX-CRM.git
+cd DX-CRM
+powershell -ExecutionPolicy Bypass -File scripts\install.ps1          # instalação limpa
+powershell -ExecutionPolicy Bypass -File scripts\install.ps1 -Demo    # com dados de demonstração
+```
+
+O instalador:
+
+1. confirma que o Docker Desktop está instalado e a correr;
+2. cria o ficheiro `.env` a partir de `.env.example`, com palavras-passe e chaves aleatórias;
+3. pede o email do Super Administrador e mostra a palavra-passe gerada **uma única vez** — guarde-a num gestor de palavras-passe;
+4. executa `docker compose up -d --build` e espera até o backend responder.
+
+## Instalação em Linux
+
+```bash
+git clone https://github.com/MIKEPER14/DX-CRM.git && cd DX-CRM
+./scripts/install.sh          # ou: ./scripts/install.sh --demo
+```
+
+## Instalação manual
+
+```bash
+cp .env.example .env
+# edite .env: substitua todos os "altere-me" e preencha SUPERADMIN_PASSWORD
+docker compose up -d --build
+```
+
+## Endereços
+
+| Serviço | Endereço |
+|---|---|
+| Aplicação | http://localhost:3000 |
+| API | http://localhost:8000/api/v1 |
+| Documentação da API (Swagger) | http://localhost:8000/docs |
+| Estado | http://localhost:8000/api/v1/health |
+
+## Ambiente de demonstração
+
+Com `SEED_DEMO=true` (ou `-Demo` / `--demo` no instalador) são criadas 5 empresas fictícias com o prefixo
+**DEMONSTRAÇÃO**, utilizadores `admin1..5@demo.dx-crm.example`, `comercial1..10@demo.dx-crm.example`
+e `gestor@demo.dx-crm.example`, todos com a palavra-passe `DEMO_PASSWORD` do `.env`.
+Todos os registos têm `is_demo = true` e podem ser removidos em **Configurações → Dados de demonstração**
+(ou `docker compose exec backend python -m app.cli remove-demo`). Os dados reais nunca são tocados.
+
+## Atualizar
+
+```bash
+./scripts/update.sh            # Linux
+scripts\update.ps1             # Windows
+```
+
+Faz cópia de segurança, `git pull`, reconstrói as imagens e aplica migrações automaticamente no arranque.
+
+## Cópias de segurança
+
+```bash
+./scripts/backup.sh                         # cria backups/dxcrm-AAAAMMDD-HHMMSS.dump
+./scripts/restore.sh backups/<ficheiro>.dump   # pede confirmação antes de substituir
+```
+
+A pasta `backups/` está no `.gitignore`. Copie os ficheiros para um local seguro fora do computador.
+
+## Acesso a partir da Internet (opcional, só quando decidir)
+
+Por defeito nada é exposto. Para acesso remoto, use um túnel (Cloudflare Tunnel, Tailscale) ou um
+reverse proxy com HTTPS à frente da porta 3000, e defina `COOKIE_SECURE=true` e `PUBLIC_BASE_URL` no `.env`.
+Nunca exponha PostgreSQL, Redis, Qdrant ou Ollama.
+
+## Problemas comuns
+
+| Sintoma | Solução |
+|---|---|
+| `variable is not set` ao arrancar | falta uma variável obrigatória no `.env` |
+| Backend reinicia em ciclo | `docker compose logs backend` — normalmente palavra-passe da BD alterada depois do primeiro arranque |
+| Porta 3000/8000 ocupada | pare o outro serviço ou altere o mapeamento em `docker-compose.yml` |
+| Esqueci a palavra-passe do Super Admin | outro Super Admin pode redefini-la em **Administração → Utilizadores**; a recuperação por linha de comandos fica para uma fase seguinte |

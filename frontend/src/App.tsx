@@ -1,0 +1,57 @@
+import { lazy, Suspense } from "react";
+import { Navigate, Route, Routes } from "react-router";
+import { AppShell } from "@/components/layout/AppShell";
+import { Spinner } from "@/components/ui";
+import { useSession } from "@/state/session";
+import LoginPage from "@/pages/Login";
+const DashboardPage = lazy(() => import("@/pages/Dashboard"));
+const LeadsPage = lazy(() => import("@/pages/Leads"));
+const ContactsPage = lazy(() => import("@/pages/Contacts"));
+const PipelinePage = lazy(() => import("@/pages/Pipeline"));
+const OpportunitiesPage = lazy(() => import("@/pages/Opportunities"));
+const WebhooksPage = lazy(() => import("@/pages/Webhooks"));
+const IntegrationsPage = lazy(() => import("@/pages/Integrations"));
+const ClientsPage = lazy(() => import("@/pages/admin/Clients"));
+const UsersPage = lazy(() => import("@/pages/admin/Users"));
+const AuditPage = lazy(() => import("@/pages/admin/Audit"));
+const SettingsPage = lazy(() => import("@/pages/Settings"));
+const RafaelPage = lazy(() => import("@/pages/Rafael"));
+const PlannedPage = lazy(() => import("@/pages/Planned"));
+
+export default function App() {
+  const { me, loading } = useSession();
+  if (loading)
+    return (
+      <div className="flex h-full items-center justify-center">
+        <Spinner className="h-8 w-8" />
+      </div>
+    );
+  if (!me)
+    return (
+      <Routes>
+        <Route path="*" element={<LoginPage />} />
+      </Routes>
+    );
+  return (
+    <AppShell>
+      <Suspense fallback={<Spinner />}>
+      <Routes>
+        <Route path="/" element={<DashboardPage />} />
+        <Route path="/leads" element={<LeadsPage />} />
+        <Route path="/contactos" element={<ContactsPage />} />
+        <Route path="/funil" element={<PipelinePage />} />
+        <Route path="/oportunidades" element={<OpportunitiesPage />} />
+        <Route path="/webhooks" element={<WebhooksPage />} />
+        <Route path="/rafael" element={<RafaelPage />} />
+        <Route path="/integracoes" element={<IntegrationsPage />} />
+        <Route path="/admin/clientes" element={<ClientsPage />} />
+        <Route path="/admin/utilizadores" element={<UsersPage />} />
+        <Route path="/admin/auditoria" element={<AuditPage />} />
+        <Route path="/configuracoes" element={<SettingsPage />} />
+        <Route path="/m/:module" element={<PlannedPage />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+      </Suspense>
+    </AppShell>
+  );
+}

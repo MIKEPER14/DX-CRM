@@ -2,6 +2,7 @@
 import uuid
 from datetime import UTC, date, datetime
 from decimal import Decimal
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
@@ -9,6 +10,7 @@ from sqlalchemy import Select, and_, func, or_, select
 from sqlalchemy.orm import selectinload
 
 from ..audit import activity, audit
+from ..config import get_settings
 from ..deps import Ctx, get_ctx, writer
 from ..models import (
     Activity,
@@ -367,10 +369,11 @@ def list_opportunities(
         q = q.where(Opportunity.stage_id == stage_id)
     if status:
         q = q.where(Opportunity.status == status)
+    tz = ZoneInfo(get_settings().timezone)
     if closed_from:
-        q = q.where(Opportunity.closed_at >= closed_from)
+        q = q.where(Opportunity.closed_at >= (closed_from if closed_from.tzinfo else closed_from.replace(tzinfo=tz)))
     if closed_to:
-        q = q.where(Opportunity.closed_at < closed_to)
+        q = q.where(Opportunity.closed_at < (closed_to if closed_to.tzinfo else closed_to.replace(tzinfo=tz)))
     q = _apply_filters(q, search, owner_id, source, priority, tag, campaign)
     total = ctx.db.scalar(select(func.count()).select_from(q.subquery()))
     rows = ctx.db.scalars(

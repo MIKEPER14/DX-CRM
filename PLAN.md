@@ -1,0 +1,38 @@
+# PLAN.md — Plano do DX-CRM
+
+## Objetivo
+Plataforma proprietária da Digital Xperience para disponibilizar um CRM integrado a todos os clientes, centralizando
+leads, comunicações, vendas, resultados de marketing digital e agentes de IA, com isolamento total por empresa.
+
+## Decisões técnicas
+| Tema | Decisão | Motivo |
+|---|---|---|
+| Backend | Python 3.13, FastAPI, SQLAlchemy 2.1, Alembic, Pydantic 2 | Stack pedida; tipagem forte; Swagger automático |
+| Base de dados | PostgreSQL 16 com Row Level Security | Isolamento multiempresa garantido na própria base de dados |
+| Contexto RLS | `set_config(..., true)` no início de cada transação (evento `after_begin`) | Nunca transita entre pedidos no pool |
+| Roles BD | `dxadmin` (migrações) e `dx_app` (aplicação, NOBYPASSRLS) | A aplicação não consegue contornar o RLS |
+| Sessão | JWT em cookie httpOnly SameSite=Strict + cabeçalho CSRF | Sem tokens acessíveis a JavaScript |
+| Passwords | bcrypt (12 rondas), política mínima de 10 caracteres | |
+| Credenciais de integrações | Encriptadas com Fernet (`ENCRYPTION_KEY`) | Ex.: tokens dos webhooks |
+| Rate limiting | Redis (janela fixa) com alternativa em memória | Login e webhooks |
+| Kanban | dnd-kit, atualização otimista, reversão em erro, `version` para conflitos | Requisito prioritário |
+| Frontend | React 19, Vite 8, Tailwind 4, TanStack Query 5, Recharts 3, Radix UI | Stack pedida (componentes ao estilo shadcn) |
+| Fórmulas | `backend/app/services/metrics.py`, divisão por zero devolve "—" | CPL, CPA, ROAS, conversão, ponderado, CAC |
+| Atribuição | Origem inferida de UTMs/gclid/fbclid; lead separada de canal e agente | Evita contar o mesmo negócio várias vezes |
+| IA | Ollama + Qdrant no perfil `ai` do Docker Compose (Fase 9) | Sem dependência de serviços pagos |
+
+## Modelo de dados (v1)
+`tenants`, `users`, `user_tenant_access`, `contacts`, `leads`, `opportunities`, `pipelines`, `stages`, `activities`,
+`webhooks`, `webhook_events`, `marketing_metrics`, `dashboards`, `audit_log`.
+
+## Fases
+1. **Arquitetura, Docker, base de dados, autenticação, multiempresa, identidade visual e navegação** — concluída.
+2. Leads, contactos, empresas, campos personalizados e Kanban totalmente editável — Kanban e leads concluídos; faltam empresas (B2B), campos personalizados, importação CSV/Excel.
+3. Dashboard comercial, indicadores, gráficos, filtros e relatórios — dashboard concluído; faltam relatórios, exportações, calendário, tarefas.
+4. Webhooks, formulários, tracking, UTMs e integração com Rafael — webhooks e receção do Rafael concluídos; faltam script de tracking, ações do Rafael sobre o CRM, Google Ads Offline Conversions e Meta CAPI (modo de teste).
+5. Google Analytics, Google Ads, Meta Ads, Search Console, Google Business Profile.
+6. WhatsApp, Messenger, Instagram, Email e caixa de entrada omnicanal.
+7. Infinity Response (após documentação oficial), newsletters (Brevo, Mailchimp, Klaviyo), Windsor.ai.
+8. Automações e workflows visuais (React Flow), workers e filas persistentes.
+9. IA local (Ollama, RAG com Qdrant, ferramentas de consulta validadas) e Business Intelligence.
+10. Segurança (2FA, recuperação de palavra-passe, RGPD), otimização, testes E2E e preparação para produção (reverse proxy, HTTPS, Cloudflare Tunnel opcional).
