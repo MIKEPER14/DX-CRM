@@ -32,6 +32,9 @@ Formulários / Rafael / n8n ──► POST /api/v1/hooks/{id}  (token por webhoo
 | `services/channel_providers.py` | fornecedores dos canais (WhatsApp Cloud API, Messenger/Instagram, SMTP/IMAP): enviar, testar, modelos |
 | `services/inbox.py` | conversas e mensagens: receção idempotente, criação de lead, regras de envio (24 h, `HUMAN_AGENT`, modelos, exclusões, modo de teste) |
 | `routers/inbox.py`, `routers/channels.py`, `routers/public_messaging.py` | caixa de entrada, configuração dos canais, webhook da Meta e chat do website |
+| `services/workflows.py`, `services/automation_events.py`, `services/automation_scans.py` | motor de workflows (validação, condições, ações, esperas, prevenção de ciclos), emissão de eventos e verificações periódicas |
+| `services/notifications.py`, `services/report_schedules.py` | centro de notificações e relatórios agendados |
+| `worker.py` | serviço `worker`: fila de eventos e tarefas periódicas (no Docker, o backend não as executa) |
 | `cli.py` | `bootstrap` (role da app, migrações, permissões, Super Admin), `seed-demo`, `remove-demo` |
 
 ## Modelo de dados

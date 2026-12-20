@@ -755,7 +755,7 @@ export interface InboxMessage {
   id: string;
   conversation_id: string;
   direction: "in" | "out" | "note";
-  sender: "contact" | "user" | "agent" | "system";
+  sender: "contact" | "user" | "agent" | "system" | "automation";
   user_name: string | null;
   body: string | null;
   template: { name: string; language: string; params: string[] } | null;

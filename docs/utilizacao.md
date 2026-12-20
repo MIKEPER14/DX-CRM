@@ -219,6 +219,13 @@ Ver [planos-newsletters-infinity.md](planos-newsletters-infinity.md).
 veem os módulos contratados; os restantes mostram «Módulo não incluído no plano» e são recusados pelo servidor.
 Retirar um módulo não apaga dados.
 
+## Automações, notificações e relatórios agendados
+
+**AUTOMAÇÕES › Workflows**: criar workflows no editor visual ou a partir de modelos, testar com «Testar agora» e
+consultar o histórico. Começam desativados e em modo de teste. **Follow-ups** reúne os de seguimento. No Kanban,
+o menu «…» de cada coluna tem **Automações e alertas**. O sino no topo abre as notificações; **Relatórios
+agendados** gera relatórios PDF/Excel/CSV automaticamente. Detalhes em [automacoes.md](automacoes.md).
+
 ## Módulos futuros
 
 Os itens do menu marcados com o número da fase abrem a página "Módulo ainda não disponível" — não têm

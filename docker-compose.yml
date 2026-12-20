@@ -36,7 +36,7 @@ services:
         condition: service_healthy
       redis:
         condition: service_started
-    environment:
+    environment: &backend-env
       ENVIRONMENT: ${ENVIRONMENT:-production}
       DATABASE_URL: postgresql+psycopg://${APP_DB_ROLE:-dx_app}:${APP_DB_PASSWORD:?Defina APP_DB_PASSWORD no .env}@postgres:5432/${POSTGRES_DB:-dxcrm}
       DATABASE_ADMIN_URL: postgresql+psycopg://${POSTGRES_USER:-dxadmin}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-dxcrm}
@@ -71,10 +71,34 @@ services:
       CALENDAR_SYNC_INTERVAL_MINUTES: ${CALENDAR_SYNC_INTERVAL_MINUTES:-5}
       CONVERSIONS_SEND_INTERVAL_MINUTES: ${CONVERSIONS_SEND_INTERVAL_MINUTES:-10}
       EMAIL_POLL_INTERVAL_MINUTES: ${EMAIL_POLL_INTERVAL_MINUTES:-2}
+      AUTOMATION_POLL_SECONDS: ${AUTOMATION_POLL_SECONDS:-5}
+      AUTOMATION_SCAN_INTERVAL_MINUTES: ${AUTOMATION_SCAN_INTERVAL_MINUTES:-10}
+      REPORT_SCHEDULE_INTERVAL_MINUTES: ${REPORT_SCHEDULE_INTERVAL_MINUTES:-5}
+      NEWSLETTER_SYNC_INTERVAL_MINUTES: ${NEWSLETTER_SYNC_INTERVAL_MINUTES:-720}
+      # As tarefas periódicas e a fila de automações correm no serviço «worker».
+      SCHEDULER_ENABLED: "false"
     volumes:
       - uploads:/data/uploads
     ports:
       - "127.0.0.1:8000:8000"
+    networks: [internal]
+
+  # Worker assíncrono (Fase 8): fila persistente de automações, relatórios agendados, sincronizações e alertas.
+  # Usa a mesma imagem do backend; não publica portas.
+  worker:
+    build: ./backend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy  # só arranca depois das migrações
+    entrypoint: ["python", "-m", "app.worker"]
+    healthcheck:
+      disable: true
+    environment:
+      <<: *backend-env
+      SCHEDULER_ENABLED: "true"
+    volumes:
+      - uploads:/data/uploads
     networks: [internal]
 
   frontend:

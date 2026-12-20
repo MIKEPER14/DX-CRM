@@ -23,6 +23,11 @@ const InboxPage = lazy(() => import("@/pages/Inbox"));
 const ChannelsPage = lazy(() => import("@/pages/Channels"));
 const CommunicationsHistoryPage = lazy(() => import("@/pages/CommunicationsHistory"));
 const PlannedPage = lazy(() => import("@/pages/Planned"));
+const WorkflowsPage = lazy(() => import("@/pages/Workflows"));
+const WorkflowEditorPage = lazy(() => import("@/pages/WorkflowEditor"));
+const FollowUpsPage = lazy(() => import("@/pages/FollowUps"));
+const NotificationsPage = lazy(() => import("@/pages/Notifications"));
+const ReportSchedulesPage = lazy(() => import("@/pages/bi/ReportSchedules"));
 const NewslettersPage = lazy(() => import("@/pages/Newsletters"));
 const InfinityPage = lazy(() => import("@/pages/InfinityResponse"));
 const ProposalsPage = lazy(() => import("@/pages/Proposals"));
@@ -75,6 +80,11 @@ export default function App() {
         <Route path="/tarefas" element={<ModuleGate module="tarefas"><TasksPage /></ModuleGate>} />
         <Route path="/calendario" element={<ModuleGate module="tarefas"><CalendarPage /></ModuleGate>} />
         <Route path="/relatorios" element={<ModuleGate module="relatorios"><ReportsPage /></ModuleGate>} />
+        <Route path="/relatorios-agendados" element={<ModuleGate module="relatorios"><ReportSchedulesPage /></ModuleGate>} />
+        <Route path="/workflows" element={<ModuleGate module="automacoes"><WorkflowsPage /></ModuleGate>} />
+        <Route path="/workflows/:id" element={<ModuleGate module="automacoes"><WorkflowEditorPage /></ModuleGate>} />
+        <Route path="/follow-ups" element={<ModuleGate module="automacoes"><FollowUpsPage /></ModuleGate>} />
+        <Route path="/notificacoes" element={<NotificationsPage />} />
         <Route path="/objetivos" element={<ModuleGate module="relatorios"><GoalsPage /></ModuleGate>} />
         <Route path="/comparacao" element={<ModuleGate module="relatorios"><ComparePage /></ModuleGate>} />
         <Route path="/rentabilidade" element={<ModuleGate module="relatorios"><ProfitabilityPage /></ModuleGate>} />

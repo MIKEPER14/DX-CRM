@@ -166,7 +166,7 @@ function Bubble({ m }: { m: InboxMessage }) {
       <div className={cn("max-w-[80%] rounded-2xl px-3 py-2 text-sm", out ? "bg-brand text-white" : "surface border")}>
         {out && (
           <div className="mb-0.5 text-[11px] font-semibold opacity-80">
-            {m.sender === "agent" ? "Agente virtual" : m.user_name ?? "Equipa"}
+            {m.sender === "agent" ? "Agente virtual" : m.sender === "automation" ? "Automação" : m.user_name ?? "Equipa"}
           </div>
         )}
         {m.template && (

@@ -43,4 +43,9 @@ def activity(
     if created_at is not None:
         a.created_at = created_at
     db.add(a)
+    if tenant_id is not None:
+        from .services.automation_events import from_activity
+
+        from_activity(db, type_, tenant_id=tenant_id, contact_id=contact_id, opportunity_id=opportunity_id,
+                      data=data, is_demo=is_demo)
     return a

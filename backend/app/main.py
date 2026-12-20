@@ -23,13 +23,16 @@ from .routers import (
     leads,
     marketing,
     newsletters,
+    notifications,
     opportunities,
     pipelines,
     proposals,
     public,
     public_messaging,
+    report_schedules,
     system,
     webhooks,
+    workflows,
 )
 
 API = "/api/v1"
@@ -42,7 +45,7 @@ app = FastAPI(
     "usa o token do webhook. A API de agentes (`/api/v1/agent/...`) usa `Authorization: Bearer dxa_...`. "
     "Os endpoints `/api/v1/public/...` servem o script de tracking, os formulários alojados, o chat do website "
     "e o webhook da Meta (assinatura X-Hub-Signature-256).",
-    version="0.7.0",
+    version="0.8.0",
     docs_url="/docs",
     openapi_url="/openapi.json",
 )
@@ -79,6 +82,7 @@ for r in (
     webhooks.public,
     dashboard.router,
     agenda.router,
+    report_schedules.router,
     bi.router,
     capture.router,
     public.router,
@@ -95,6 +99,8 @@ for r in (
     infinity.router,
     infinity.public,
     channels.router,
+    workflows.router,
+    notifications.router,
     admin.router,
     system.router,
 ):

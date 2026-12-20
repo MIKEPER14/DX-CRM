@@ -37,6 +37,8 @@ MODULES: list[dict] = [
      "description": "Brevo, Mailchimp e Klaviyo: estatísticas de campanhas, listas e exclusões."},
     {"key": "relatorios", "name": "Relatórios e BI",
      "description": "Relatórios PDF/Excel, comparação de períodos, objetivos e rentabilidade."},
+    {"key": "automacoes", "name": "Automações e workflows",
+     "description": "Construtor visual de workflows, follow-ups, automações por coluna do Kanban e alertas."},
     {"key": "agentes", "name": "Agentes de IA (Rafael)", "description": "API dos agentes virtuais e respetiva gestão."},
     {"key": "infinity", "name": "Integração Infinity Response",
      "description": "Sincronização de contactos com a Infinity Response (API, CSV ou webhook)."},
@@ -46,7 +48,7 @@ MODULE_KEYS = [m["key"] for m in MODULES]
 PLANS: dict[str, dict] = {
     "base": {"name": "Base", "modules": ["crm", "tarefas", "captacao"]},
     "pro": {"name": "Pro", "modules": ["crm", "tarefas", "captacao", "propostas", "comunicacoes", "marketing",
-                                         "newsletters", "relatorios"]},
+                                         "newsletters", "relatorios", "automacoes"]},
     "premium": {"name": "Premium", "modules": list(MODULE_KEYS)},
 }
 CUSTOM = "personalizado"
@@ -69,6 +71,7 @@ PATH_RULES: list[tuple[re.Pattern, str]] = [(re.compile(p), m) for p, m in [
     (r"^/contacts/[^/]+/agent$", "agentes"),
     (r"^/(reports|bi|goals)(/|$)", "relatorios"),
     (r"^/infinity", "infinity"),
+    (r"^/(workflows|automations)(/|$)", "automacoes"),
 ]]
 
 

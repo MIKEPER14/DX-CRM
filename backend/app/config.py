@@ -67,6 +67,12 @@ class Settings(BaseSettings):
     # Fase 6: caixa de entrada. Token de verificação do webhook da Meta (WhatsApp, Messenger, Instagram).
     meta_webhook_verify_token: str = ""
     email_poll_interval_minutes: int = 2
+    # Fase 8: workers de automação. A fila de eventos é lida a cada N segundos; as verificações periódicas
+    # (ausência de resposta, tempo na coluna, alertas de marketing) e os relatórios agendados em minutos.
+    automation_poll_seconds: int = 5
+    automation_scan_interval_minutes: int = 10
+    report_schedule_interval_minutes: int = 5
+    newsletter_sync_interval_minutes: int = 720
 
 
 @lru_cache

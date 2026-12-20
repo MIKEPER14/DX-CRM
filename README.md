@@ -3,8 +3,9 @@
 CRM multiempresa da Digital Xperience: leads, funis Kanban editáveis, webhooks de captação, indicadores
 comerciais e de marketing, e base para integrações com Google, Meta, WhatsApp e o agente virtual Rafael.
 
-> Estado: **Fases 1 a 7 concluídas** (CRM multiempresa, Kanban, relatórios, captação e Rafael, ligações diretas às
-> plataformas de marketing, caixa de entrada omnicanal, planos por cliente, newsletters e Infinity Response).
+> Estado: **Fases 1 a 8 concluídas** (CRM multiempresa, Kanban, relatórios, captação e Rafael, ligações diretas às
+> plataformas de marketing, caixa de entrada omnicanal, planos por cliente, newsletters, Infinity Response e
+> automações comerciais com workflows visuais — ver [docs/automacoes.md](docs/automacoes.md)).
 > Ver [PLAN.md](PLAN.md) e [TASKS.md](TASKS.md).
 
 ## Arranque rápido (Windows 11)

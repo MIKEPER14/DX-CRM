@@ -1,7 +1,9 @@
-"""Agendador simples (thread em segundo plano): sincroniza dados das plataformas, calendários, envia conversões e lê as caixas de email dos canais.
+"""Agendador (threads em segundo plano): sincroniza dados das plataformas, calendários, newsletters, envia
+conversões, lê as caixas de email, processa a fila persistente de automações e os relatórios agendados.
 
-Os workers e filas persistentes chegam na Fase 8; até lá este ciclo corre no processo da API, com um bloqueio no
-Redis para que só uma instância execute cada tarefa. Desligar com SCHEDULER_ENABLED=false.
+Em produção corre no serviço `worker` do Docker (`python -m app.worker`) e a API arranca com
+SCHEDULER_ENABLED=false. Sem worker, corre dentro do processo da API. Cada tarefa periódica usa um bloqueio no
+Redis e a fila de automações usa `SELECT … FOR UPDATE SKIP LOCKED`, por isso várias instâncias não se atropelam.
 """
 from __future__ import annotations
 
@@ -118,6 +120,68 @@ def run_email_poll() -> int:
     return n
 
 
+def run_newsletter_sync() -> int:
+    """Atualiza listas e estatísticas das ligações de newsletter configuradas (só leitura)."""
+    from ..models import NewsletterConnection
+    from . import newsletters as nl
+    from .platform_http import PlatformError
+
+    db = new_session()
+    n = 0
+    try:
+        set_rls(db, bypass=True)
+        with db.begin():
+            ids = db.scalars(select(NewsletterConnection.id).where(NewsletterConnection.is_demo.is_(False))).all()
+        for cid in ids:
+            try:
+                with db.begin():
+                    set_rls(db, bypass=True)
+                    c = db.get(NewsletterConnection, cid)
+                    if not c or not tenant_has(db, c.tenant_id, "newsletters"):
+                        continue
+                    set_rls(db, tenant_ids=[c.tenant_id])
+                    try:
+                        nl.sync(db, c)
+                        n += 1
+                    except (nl.NewsletterError, PlatformError):
+                        pass  # estado/erro já registados na ligação; configuração incompleta é ignorada
+            except Exception:  # noqa: BLE001
+                log.exception("Falha ao sincronizar a newsletter %s", cid)
+    finally:
+        db.close()
+    return n
+
+
+def run_automation_scans() -> dict:
+    from .automation_scans import run_scans
+
+    return run_scans()
+
+
+def run_report_schedules() -> int:
+    from .report_schedules import run_due
+
+    return run_due()
+
+
+def run_automation_queue() -> int:
+    from .workflows import process_pending, resume_due
+
+    return process_pending() + resume_due()
+
+
+def _queue_loop() -> None:
+    """Fila de automações: eventos pendentes e execuções em espera (a cada poucos segundos)."""
+    s = get_settings()
+    time.sleep(5)
+    while True:
+        try:
+            run_automation_queue()
+        except Exception:  # noqa: BLE001
+            log.exception("Falha ao processar a fila de automações")
+        time.sleep(max(1, s.automation_poll_seconds))
+
+
 def _loop() -> None:
     s = get_settings()
     last: dict[str, float] = {}
@@ -126,6 +190,9 @@ def _loop() -> None:
         ("calendar", s.calendar_sync_interval_minutes, run_calendar_sync),
         ("conversions", s.conversions_send_interval_minutes, run_conversion_send),
         ("email", s.email_poll_interval_minutes, run_email_poll),
+        ("automation_scans", s.automation_scan_interval_minutes, run_automation_scans),
+        ("reports", s.report_schedule_interval_minutes, run_report_schedules),
+        ("newsletters", s.newsletter_sync_interval_minutes, run_newsletter_sync),
     ]
     time.sleep(30)
     while True:
@@ -142,10 +209,12 @@ def _loop() -> None:
         time.sleep(60)
 
 
-def start() -> None:
+def start(force: bool = False) -> None:
     global _started
     s = get_settings()
-    if _started or not s.scheduler_enabled or s.environment == "test":
+    if _started or s.environment == "test" or not (force or s.scheduler_enabled):
         return
     _started = True
     threading.Thread(target=_loop, name="dx-scheduler", daemon=True).start()
+    if s.automation_poll_seconds > 0:
+        threading.Thread(target=_queue_loop, name="dx-automations", daemon=True).start()

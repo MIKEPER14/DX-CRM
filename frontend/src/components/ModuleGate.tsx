@@ -14,6 +14,7 @@ export const MODULE_NAMES: Record<string, string> = {
   conversoes: "Conversões offline",
   newsletters: "Newsletters",
   relatorios: "Relatórios e BI",
+  automacoes: "Automações e workflows",
   agentes: "Agentes de IA (Rafael)",
   infinity: "Integração Infinity Response",
 };

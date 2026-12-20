@@ -96,12 +96,22 @@ Legenda: [x] concluído e testado · [ ] por fazer · (Fn) fase prevista
 - [x] Testes: 7 testes novos (APIs simuladas), RLS das 7 novas tabelas + teste E2E no browser
 - [ ] Pendente de credenciais: chaves de API das plataformas de newsletter e token de integração privada da Infinity Response de cada cliente; o webhook da Infinity Response precisa de endereço público (Fase 10)
 
+## Fase 8 — Automações comerciais, workflows visuais, workers e notificações ✅
+- [x] Editor visual de workflows (React Flow) com blocos ligados: gatilho, condição Sim/Não (E/OU), ações e aguardar; validação do desenho no servidor (um gatilho, sem ciclos, máx. 60 blocos)
+- [x] 12 gatilhos (nova lead, coluna, tempo máximo na coluna, mensagem, lead scoring, reunião, proposta, ganho, perdido, ausência de resposta, avaliação Google, alerta de marketing), condições por valor, origem, campanha, tag, comercial, data, horário, estado, coluna, consentimento…
+- [x] 13 ações: tarefa, notificação, email e WhatsApp autorizados (regras da caixa de entrada), agente virtual, tags, responsável, mover cartão, atualizar campo, webhook assinado (HMAC, só HTTPS público), aguardar, criar oportunidade
+- [x] Modo de teste por omissão (ações externas simuladas), «Testar agora», passagem a produção só por administradores com confirmação e auditoria; demonstração nunca envia
+- [x] Fila persistente na base de dados + serviço `worker` no Docker; histórico de execuções passo a passo, cancelamento de esperas, controlo de erros com notificação aos administradores
+- [x] Prevenção de ciclos: o workflow não volta a correr na mesma cadeia, máx. 5 automações encadeadas, 80 passos, 20 execuções/hora por registo
+- [x] Automações e alertas por coluna do Kanban (modelos «ao entrar, criar tarefa» e «tempo máximo excedido»), página Follow-ups e 9 modelos prontos
+- [x] Alertas de marketing com dados reais das plataformas (gasto sem conversões, aumento do CPA, queda de tráfego, falha de sincronização) e alerta de avaliação Google negativa
+- [x] Centro de notificações (sino + página), por utilizador
+- [x] Relatórios agendados (PDF/Excel/CSV; diário, semanal, mensal) com histórico de envios; email só em produção por um canal de email em produção
+- [x] Sincronização automática das estatísticas das newsletters (12 em 12 horas)
+- [x] Módulo «Automações» nos planos Pro e Premium (migração `0009`)
+- [x] Testes: 16 testes novos, RLS das 6 novas tabelas + teste E2E no browser (10/10)
+
 ## Próximos passos
-- [ ] (F8) Automações por coluna e alertas configuráveis
-- [ ] (F8) Envio agendado de relatórios por email (precisa de workers e envio autorizado de emails)
-- [ ] (F8) Alertas de marketing (quedas de tráfego, orçamento, CPL) com os workers
-- [ ] (F8) Sincronização automática periódica das estatísticas de newsletter (hoje é manual, por causa dos limites da Klaviyo)
-- [ ] (F8) Workflows visuais, workers e filas persistentes, notificações
 - [ ] (F9) Assistente Ollama com ferramentas de consulta validadas, RAG, insights
 - [ ] (F10) Publicação do tracking e dos formulários na Internet (PUBLIC_BASE_URL com HTTPS); até lá só funcionam no computador local
 - [ ] (F10) 2FA, recuperação de palavra-passe por email, exportação/eliminação RGPD, políticas de retenção, testes E2E, HTTPS
