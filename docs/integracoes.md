@@ -87,7 +87,7 @@ vez; guarde-o numa variável de ambiente do Rafael. Pode ser rodado ou desativad
 | `POST /leads` | `leads:create` | mesmo formato do webhook (ver tabela abaixo); `lead_score` só com `score:update` |
 | `PATCH /contacts/{id}` | `contacts:update` | first_name, last_name, email, phone, whatsapp, company_name, website, location… |
 | `POST /opportunities/{id}/qualify` | `opportunities:qualify` | `{qualification: {...}, lead_score?}` |
-| `POST /opportunities/{id}/score` | `score:update` | `{lead_score: 0-100, reason?}` |
+| `POST /opportunities/{id}/score` | `score:update` | `{lead_score: 0-100, reason?}` — combinada com as regras do Lead Scoring (peso configurável) |
 | `POST /opportunities/{id}/notes` | `notes:create` | `{text}` |
 | `POST /opportunities/{id}/move` | `opportunities:move` | `{stage_id` ou `stage_name, reason?}` — só fases abertas |
 | `POST /meeting-requests` | `meetings:request` | `{opportunity_id, preferred_times[], notes?}` — cria tarefa de alta prioridade para o comercial confirmar; não marca a reunião |
@@ -97,6 +97,7 @@ vez; guarde-o numa variável de ambiente do Rafael. Pode ser rodado ou desativad
 | `GET /inbox/conversations/{id}/messages` | `inbox:reply` | últimas 50 mensagens e se ainda pode responder (`can_reply`) |
 | `POST /inbox/conversations/{id}/messages` | `inbox:reply` | `{body}` — mesmas regras que as respostas humanas (24 h, exclusões, modo de teste) |
 | `POST /inbox/conversations/{id}/handoff` | `inbox:reply` | `{reason?}` — devolve a conversa a um comercial |
+| `GET /knowledge/search?q=…&limit=5` | `knowledge:read` | excertos da Base de Conhecimento da empresa (módulo IA) com título e relevância |
 
 **Conversa assumida por um comercial**: as respostas incluem `agent_paused: true`. O Rafael deve deixar de
 responder automaticamente a esse contacto; `move` e `assign` são recusados com `409` até o comercial carregar em

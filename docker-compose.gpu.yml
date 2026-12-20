@@ -1,0 +1,11 @@
+# Ollama com GPU NVIDIA (ex.: RTX 5070 Ti) no Docker Desktop com WSL2.
+# Uso: docker compose -f docker-compose.yml -f docker-compose.gpu.yml --profile ai up -d
+services:
+  ollama:
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]

@@ -47,6 +47,15 @@ resumido em PLAN.md. Interface e documentação em **Português de Portugal**; m
   testes manuais. Ações externas só em modo de produção e nunca em demo. Pesquisas periódicas em
   `services/automation_scans.py`; relatórios agendados em `services/report_schedules.py`; notificações em
   `services/notifications.py`. Módulo `automacoes`.
+- IA local (Fase 9, módulo `ia`): todo o acesso ao modelo passa por `services/llm.py` (Ollama ou API compatível com
+  OpenAI; `ensure_allowed` respeita `ai_settings` da empresa e a autorização para fornecedor externo; HTTP pelo
+  transporte de `platform_http`, por isso os testes simulam o Ollama/Qdrant com `MockTransport`). O modelo **nunca**
+  executa SQL: só pode chamar as consultas de `services/ai_tools.py` (argumentos Pydantic com `extra="forbid"`,
+  RLS e permissões do utilizador). Nova consulta = nova entrada em `TOOLS`, nunca SQL dinâmico. RAG em
+  `services/knowledge.py` + `services/vectorstore.py` (filtro por `tenant_id` no Qdrant e releitura dos excertos com
+  RLS). Sugestões (`services/ai_generate.py`) ficam em rascunho até uma pessoa aplicar; publicar respostas a
+  avaliações só por administradores e nunca em demo. Lead scoring em `services/lead_scoring.py`, insights em
+  `services/insights.py`, KPI em `services/kpi.py` (tarefas periódicas no `worker`).
 - Ficheiros carregados: `services/storage.py` (validação por conteúdo, `UPLOADS_DIR/<empresa>/<uuid>`).
 - `frontend/src`: React Router, TanStack Query, dnd-kit, Recharts, componentes em `components/ui`.
 

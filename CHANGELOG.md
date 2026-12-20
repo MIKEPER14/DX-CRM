@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.9.0] — 20/12/2026
+### Adicionado (Fase 9)
+- **Assistente de IA** (Inteligência Artificial › Assistente de IA): perguntas em linguagem natural sobre a empresa
+  ativa, respondidas com 12 consultas predefinidas e validadas no backend (nunca SQL gerado pelo modelo). Cada
+  resposta mostra as tabelas de dados usadas. Consultas diretas sem modelo.
+- **Base de Conhecimento** com RAG local (PDF, DOCX, TXT, MD, CSV e texto), Qdrant + releitura com RLS; pesquisa
+  para o Rafael em `GET /api/v1/agent/knowledge/search` (permissão `knowledge:read`).
+- **Resumos e sugestões com aprovação humana**: resumo do contacto, follow-up (→ tarefa), resumo de reuniões
+  (→ tarefas), respostas a avaliações Google (aprovação + publicação por administradores) e recomendações SEO.
+- **Lead Scoring** configurável (regras + qualificação do agente), **Insights de IA**, **Monitorização de KPI** e
+  página **Agentes Virtuais**.
+- Configuração por empresa: ativar/desativar a IA e autorizar (ou não) um fornecedor externo.
+- `docker-compose.gpu.yml` para o Ollama com GPU NVIDIA; guia `docs/ia.md`.
+
+### Notas
+- Migração `0010` (8 tabelas com RLS, pontuação detalhada nas oportunidades). O módulo `ia` é acrescentado às
+  empresas Premium com módulos explícitos.
+- O Qdrant passa a arrancar sempre; o Ollama pode correr no Windows (`OLLAMA_URL=http://host.docker.internal:11434`)
+  ou em Docker (`--profile ai`). Instalar os modelos: `ollama pull qwen3:14b` e `ollama pull bge-m3`.
+- Novas variáveis em `.env.example` (secção Fase 9). Novas dependências: `pypdf`, `python-docx`.
+
 ## [0.8.0] — 20/12/2026
 ### Adicionado (Fase 8)
 - **Workflows visuais** (Automações › Workflows): editor com React Flow, blocos de gatilho, condição (Sim/Não,

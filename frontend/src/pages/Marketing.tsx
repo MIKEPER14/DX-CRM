@@ -11,6 +11,7 @@ import { SOURCE_LABELS, fmtDate, fmtDateTime, fmtEUR, fmtNum, fmtPct, label } fr
 import { PERIOD_LABELS, periodRange, type PeriodKey } from "@/lib/periods";
 import type { AdsReport, Ga4Report, GbpReport, GscReport, MarketingAssetRef, MarketingOverview, SocialReport } from "@/lib/types";
 import { useSession } from "@/state/session";
+import { ReviewReply, SeoRecommendations } from "@/components/ai/ReviewReply";
 
 // ---------------------------------------------------------------- Peças comuns
 
@@ -233,6 +234,7 @@ export function AnalyticsPage() {
 // ---------------------------------------------------------------- Search Console
 
 export function SearchConsolePage() {
+  const { hasModule } = useSession();
   const { picker, query } = usePeriod();
   const { data, isLoading } = useMarketing<GscReport>("search-console", query);
   return (
@@ -246,6 +248,11 @@ export function SearchConsolePage() {
             <Tile title="CTR" value={fmtPct(data.total.ctr, 2)} />
             <Tile title="Posição média" value={data.total.position != null ? data.total.position.toLocaleString("pt-PT", { maximumFractionDigits: 1 }) : "—"} />
           </div>
+          {hasModule("ia") && (
+            <Frame title="Recomendações SEO com IA">
+              <SeoRecommendations />
+            </Frame>
+          )}
           <Frame title="Cliques e impressões por dia">
             {!data.daily.length ? <p className="text-sm text-muted">Sem dados no período.</p> : (
               <div className="h-64">
@@ -311,12 +318,13 @@ function Stars({ n }: { n: number }) {
 }
 
 export function BusinessProfilePage() {
+  const { hasModule } = useSession();
   const { picker, query } = usePeriod();
   const { data, isLoading } = useMarketing<GbpReport>("business-profile", query);
   const sum = (ms: string[]) => ms.reduce((t, m) => t + (data?.totals[m] ?? 0), 0);
   const daily = (data?.daily ?? []).map((d) => ({ day: d.day, ...Object.fromEntries(GBP_GROUPS.map((g) => [g.key, g.metrics.reduce((t, m) => t + Number(d[m] ?? 0), 0)])) }));
   return (
-    <Layout title="Google Business Profile" subtitle="Visualizações, chamadas, pedidos de direções e avaliações da ficha no Google. Só leitura: o CRM não responde a avaliações." picker={picker}>
+    <Layout title="Google Business Profile" subtitle="Visualizações, chamadas, pedidos de direções e avaliações da ficha no Google. As respostas sugeridas pela IA só são publicadas depois de aprovadas por um administrador." picker={picker}>
       {isLoading || !data ? <Spinner /> : !data.connected ? <NotConnected what="O Google Business Profile" /> : (
         <>
           <Sources assets={data.assets} />
@@ -354,6 +362,7 @@ export function BusinessProfilePage() {
                     </div>
                     {r.comment && <p className="mt-1">{r.comment}</p>}
                     {r.reply && <p className="mt-1 border-l-2 pl-2 text-muted">Resposta: {r.reply}</p>}
+                    {hasModule("ia") && <ReviewReply reviewId={r.id} replied={!!r.reply} />}
                   </li>
                 ))}
               </ul>

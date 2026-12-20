@@ -10,8 +10,8 @@ Nenhum serviço é publicado na Internet: as portas ficam ligadas apenas a `127.
 | Windows 11 com WSL2, ou Linux (Ubuntu 22.04+) | macOS também funciona com Docker Desktop |
 | Docker Desktop (Windows) ou Docker Engine + Compose v2 (Linux) | `docker compose version` deve responder |
 | Git | para clonar e atualizar |
-| 4 GB de RAM livres | 8 GB+ se ativar o perfil de IA (Ollama + Qdrant) |
-| Ollama (opcional) | só necessário a partir da Fase 9 (IA local) |
+| 4 GB de RAM livres | 16 GB+ recomendados para a IA local |
+| Ollama (opcional) | IA local (Fase 9); placa gráfica NVIDIA recomendada (ex.: RTX 5070 Ti) — ver [ia.md](ia.md) |
 
 ## Instalação no Windows 11
 
@@ -54,6 +54,13 @@ normalmente e essas integrações ficam "Pendente".
 Os canais da caixa de entrada (WhatsApp, Messenger, Instagram) usam a mesma app Meta e precisam também de
 `META_WEBHOOK_VERIFY_TOKEN`; o email só precisa dos dados SMTP/IMAP no próprio canal. Ver
 [canais-comunicacao.md](canais-comunicacao.md).
+
+## IA local (opcional)
+
+Instale o Ollama no Windows, execute `ollama pull qwen3:14b` e `ollama pull bge-m3` e defina no `.env`
+`OLLAMA_URL=http://host.docker.internal:11434`. Alternativa em Docker com GPU:
+`docker compose -f docker-compose.yml -f docker-compose.gpu.yml --profile ai up -d`. Sem Ollama o CRM funciona
+normalmente e a IA aparece como indisponível. Ver [ia.md](ia.md).
 
 ## Endereços
 

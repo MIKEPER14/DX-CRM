@@ -111,7 +111,23 @@ Legenda: [x] concluído e testado · [ ] por fazer · (Fn) fase prevista
 - [x] Módulo «Automações» nos planos Pro e Premium (migração `0009`)
 - [x] Testes: 16 testes novos, RLS das 6 novas tabelas + teste E2E no browser (10/10)
 
+## Fase 9 — Inteligência Artificial local e Business Intelligence ✅
+- [x] Cliente de IA local (Ollama) com alternativa compatível com OpenAI; fornecedor externo só com autorização por empresa; IA desligável por empresa
+- [x] Assistente de dados em linguagem natural com 12 consultas predefinidas e validadas no backend (sem SQL livre), RLS da empresa ativa, conversas privadas por utilizador e tabelas «Dados do CRM» em cada resposta
+- [x] Consultas diretas (funcionam sem modelo)
+- [x] Base de Conhecimento (texto, PDF, DOCX, TXT, MD, CSV) com RAG: embeddings locais, Qdrant filtrado por empresa + releitura com RLS; pesquisa para o Rafael (`knowledge:read`)
+- [x] Resumo do contacto, sugestão de follow-up (→ tarefa ou notas) e resumo de reuniões (→ resultado e tarefas), sempre com revisão humana
+- [x] Respostas a avaliações Google: rascunho → aprovação → publicação só por administradores (API oficial), nunca em demonstração
+- [x] Recomendações SEO baseadas exclusivamente nos dados do Search Console
+- [x] Lead Scoring configurável por empresa (regras + qualificação do Rafael), histórico de alterações e gatilho de workflows
+- [x] Insights diários por regras (leads, tempo de resposta, leads por contactar, risco, tarefas, conversão, CPL, melhor campanha, avaliações) + resumo executivo pelo modelo
+- [x] Monitorização de KPI com limites e notificação aos administradores
+- [x] Página Agentes Virtuais (visão geral das chaves, ações e leads por agente)
+- [x] Docker: Qdrant sempre ativo; Ollama em Docker (perfil `ai`, override de GPU) ou nativo no Windows (`host.docker.internal`)
+- [x] Módulo «Inteligência Artificial local» no plano Premium (migração `0010`, 8 tabelas novas com RLS)
+- [x] Testes: 15 testes de backend com Ollama/Qdrant simulados + 3 de frontend + teste E2E no browser (13/13, modelo simulado)
+
 ## Próximos passos
-- [ ] (F9) Assistente Ollama com ferramentas de consulta validadas, RAG, insights
+- [ ] Instalar os modelos (`ollama pull qwen3:14b`, `ollama pull bge-m3`) e validar a qualidade das respostas com dados reais
 - [ ] (F10) Publicação do tracking e dos formulários na Internet (PUBLIC_BASE_URL com HTTPS); até lá só funcionam no computador local
 - [ ] (F10) 2FA, recuperação de palavra-passe por email, exportação/eliminação RGPD, políticas de retenção, testes E2E, HTTPS

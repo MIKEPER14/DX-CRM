@@ -71,8 +71,8 @@ INTEGRATIONS = [
      "description": "Relatório de valores das campanhas, listas e subscrição com consentimento (chave privada)."},
     {"key": "infinity", "name": "Infinity Response", "category": "CRM externo", "phase": 7, "external_crm": True,
      "description": "API oficial HighLevel (token de integração privada), importação/exportação CSV/Excel e webhook."},
-    {"key": "ollama", "name": "Ollama (IA local)", "category": "Inteligência Artificial", "phase": 9,
-     "status": "planned", "description": "Assistente de análise com ferramentas validadas no backend."},
+    {"key": "ollama", "name": "Ollama (IA local)", "category": "Inteligência Artificial", "phase": 9, "ai": True,
+     "description": "Assistente de dados, base de conhecimento (Qdrant), resumos e sugestões com modelos locais."},
 ]
 
 
@@ -152,6 +152,12 @@ def integrations(ctx: Ctx = Depends(get_ctx)):
         nl = item.pop("newsletter", None)
         if nl:
             item["status"], item["missing"] = ("connected" if nl in newsletters else "available"), []
+        if item.pop("ai", None):
+            from ..services import llm
+
+            st = llm.status()
+            item["status"] = "connected" if st["chat_ready"] and st["embed_ready"] else "pending"
+            item["missing"] = [] if item["status"] == "connected" else [st["error"] or "Ollama indisponível"]
         if item.pop("external_crm", None):
             item["status"], item["missing"] = ("connected" if external_ok else "available"), []
         out.append(item)

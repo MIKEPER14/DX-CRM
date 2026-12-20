@@ -73,6 +73,22 @@ class Settings(BaseSettings):
     automation_scan_interval_minutes: int = 10
     report_schedule_interval_minutes: int = 5
     newsletter_sync_interval_minutes: int = 720
+    # Fase 9: IA local. Por omissão tudo corre no computador (Ollama + Qdrant), sem serviços pagos.
+    # AI_PROVIDER=openai usa uma API compatível (opcional) e só para empresas que o autorizem explicitamente.
+    ai_provider: str = "ollama"  # ollama | openai
+    ollama_url: str = "http://ollama:11434"
+    ai_chat_model: str = "qwen3:14b"
+    ai_embed_model: str = "bge-m3"
+    ai_external_base_url: str = ""
+    ai_external_api_key: str = ""
+    ai_timeout_seconds: int = 180
+    ai_think: str = ""  # "" = predefinição do modelo | true | false (modelos com raciocínio, ex.: qwen3)
+    ai_max_tool_rounds: int = 4
+    qdrant_url: str = "http://qdrant:6333"
+    qdrant_collection: str = "dx_knowledge"
+    ai_insights_interval_minutes: int = 1440
+    lead_scoring_interval_minutes: int = 60
+    kpi_monitor_interval_minutes: int = 60
 
 
 @lru_cache

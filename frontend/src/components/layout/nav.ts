@@ -115,11 +115,12 @@ export const NAV: NavSection[] = [
   {
     title: "Inteligência Artificial",
     items: [
+      { label: "Assistente de IA", to: "/ia/assistente", icon: MessageSquareText, module: "ia" },
+      { label: "Insights de IA", to: "/insights", icon: Sparkles, module: "ia" },
+      { label: "Lead Scoring", to: "/lead-scoring", icon: Gauge, module: "ia" },
+      { label: "Base de Conhecimento", to: "/base-conhecimento", icon: FileText, module: "ia" },
       { label: "Rafael IA", to: "/rafael", icon: Bot, module: "agentes" },
-      { label: "Agentes Virtuais", to: "/m/agentes", icon: Bot, phase: 9 },
-      { label: "Base de Conhecimento", to: "/m/base-conhecimento", icon: FileText, phase: 9 },
-      { label: "Lead Scoring", to: "/m/lead-scoring", icon: Gauge, phase: 9 },
-      { label: "Insights de IA", to: "/m/insights", icon: Sparkles, phase: 9 },
+      { label: "Agentes Virtuais", to: "/agentes", icon: Bot, adminOnly: true, module: "agentes" },
     ],
   },
   {
@@ -138,7 +139,7 @@ export const NAV: NavSection[] = [
       { label: "Comparação de períodos", to: "/comparacao", icon: GitCompare, module: "relatorios" },
       { label: "Objetivos", to: "/objetivos", icon: Target, module: "relatorios" },
       { label: "Rentabilidade", to: "/rentabilidade", icon: Coins, module: "relatorios" },
-      { label: "Monitorização de KPI", to: "/m/kpi", icon: TrendingUp, phase: 9 },
+      { label: "Monitorização de KPI", to: "/kpi", icon: TrendingUp, module: "relatorios" },
     ],
   },
   {

@@ -19,7 +19,7 @@ leads, comunicações, vendas, resultados de marketing digital e agentes de IA, 
 | Frontend | React 19, Vite 8, Tailwind 4, TanStack Query 5, Recharts 3, Radix UI | Stack pedida (componentes ao estilo shadcn) |
 | Fórmulas | `backend/app/services/metrics.py`, divisão por zero devolve "—" | CPL, CPA, ROAS, conversão, ponderado, CAC |
 | Atribuição | Origem inferida de UTMs/gclid/fbclid; lead separada de canal e agente | Evita contar o mesmo negócio várias vezes |
-| IA | Ollama + Qdrant no perfil `ai` do Docker Compose (Fase 9) | Sem dependência de serviços pagos |
+| IA | Ollama (Windows ou Docker com GPU) + Qdrant; API compatível com OpenAI opcional | Sem dependência de serviços pagos |
 
 ## Modelo de dados (v1)
 `tenants`, `users`, `user_tenant_access`, `contacts`, `leads`, `opportunities`, `pipelines`, `stages`, `activities`,
@@ -43,6 +43,11 @@ Fase 8: `workflows` (gatilho, desenho JSONB, modo teste/produção), `workflow_e
 `workflow_runs` (execuções passo a passo, esperas), `notifications`, `report_schedules`, `report_deliveries`. Todas
 com `tenant_id` e política RLS (migração `0009`).
 
+Fase 9: `ai_settings` (por empresa: IA ativa, fornecedor externo autorizado, regras de lead scoring),
+`ai_conversations` / `ai_messages` (conversas privadas e consultas usadas), `ai_suggestions` (rascunhos para aprovação),
+`ai_insights`, `knowledge_sources` / `knowledge_chunks` (vetores no Qdrant), `kpi_monitors`; `opportunities.score_details`.
+Todas com `tenant_id` e política RLS (migração `0010`).
+
 ## Fases
 1. **Arquitetura, Docker, base de dados, autenticação, multiempresa, identidade visual e navegação** — concluída.
 2. **Leads, contactos, empresas, campos personalizados e Kanban totalmente editável** — concluída (tipo de campo "Ficheiros" passa para a Fase 3 com Documentos; automações por coluna na Fase 8).
@@ -52,5 +57,5 @@ com `tenant_id` e política RLS (migração `0009`).
 6. **WhatsApp, Messenger, Instagram, Email e caixa de entrada omnicanal** — concluída: caixa em três painéis, canais por empresa em modo de teste por omissão, webhook da Meta com assinatura, email por IMAP/SMTP, chat do website, regras das plataformas (24 h, modelos, `HUMAN_AGENT`, exclusões) e transferência para o agente virtual. A receção real da Meta e o chat no site público dependem da publicação (Fase 10).
 7. **Infinity Response, newsletters e restantes integrações** — concluída, com planos comerciais e módulos por cliente (pedido do Miguel). A Infinity Response usa a API oficial HighLevel (plataforma em que assenta), com alternativa CSV/Excel e webhook. Sincronização automática das newsletters passa para a Fase 8.
 8. **Automações e workflows visuais (React Flow), workers e filas persistentes** — concluída: editor visual, 12 gatilhos, condições e 13 ações, modo de teste, histórico, prevenção de ciclos, automações por coluna, follow-ups, alertas de marketing, centro de notificações, relatórios agendados e sincronização automática das newsletters (ver docs/automacoes.md).
-9. IA local (Ollama, RAG com Qdrant, ferramentas de consulta validadas) e Business Intelligence.
+9. **IA local (Ollama, RAG com Qdrant, ferramentas de consulta validadas) e Business Intelligence** — concluída: assistente de dados com 12 consultas validadas (sem SQL livre), Base de Conhecimento com RAG, resumos e sugestões com aprovação humana, respostas a avaliações, recomendações SEO, lead scoring, insights, monitorização de KPI e agentes virtuais (ver docs/ia.md). Módulo `ia` no plano Premium.
 10. Segurança (2FA, recuperação de palavra-passe, RGPD), otimização, testes E2E e preparação para produção (reverse proxy, HTTPS, Cloudflare Tunnel opcional).

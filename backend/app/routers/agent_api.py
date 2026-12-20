@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func, select
@@ -292,6 +292,7 @@ def qualify(oid: uuid.UUID, body: QualifyIn, a: AgentCtx = Depends(agent_ctx)):
                 raise HTTPException(403, "Permissão em falta: score:update")
             try:
                 o.lead_score = max(0, min(100, int(float(score))))
+                o.score_details = {**(o.score_details or {}), "agent_score": o.lead_score}
             except (TypeError, ValueError):
                 raise HTTPException(422, "lead_score inválido (0 a 100).") from None
         o.ai_qualification = {**(o.ai_qualification or {}), **q}
@@ -317,6 +318,7 @@ def score(oid: uuid.UUID, body: ScoreIn, a: AgentCtx = Depends(agent_ctx)):
         o = _opp(a, oid)
         old = o.lead_score
         o.lead_score = body.lead_score
+        o.score_details = {**(o.score_details or {}), "agent_score": body.lead_score}
         o.version += 1
         activity(a.db, "agent_scored", tenant_id=a.tenant_id, contact_id=o.contact_id, opportunity_id=o.id,
                  data={"agent": a.key.agent, "from": old, "to": body.lead_score, "reason": body.reason},
@@ -502,6 +504,23 @@ def _agent_msg(m: Message) -> dict:
             "template": m.template, "attachments": [{k: v for k, v in x.items() if k != "document_id"}
                                                     for x in m.attachments or []],
             "status": m.status, "created_at": m.created_at.isoformat() if m.created_at else None}
+
+
+@router.get("/knowledge/search")
+def knowledge_search(q: str = Query(min_length=2, max_length=500), limit: int = Query(5, ge=1, le=10),
+                     a: AgentCtx = Depends(agent_ctx)):
+    """Pesquisa na base de conhecimento da empresa (RAG) para o agente responder com informação aprovada."""
+    from ..services import knowledge, llm, vectorstore
+
+    def fn():
+        if not tenant_has(a.db, a.tenant_id, "ia"):
+            raise HTTPException(403, "Módulo de IA não contratado.")
+        try:
+            return {"results": [{"title": h["title"], "text": h["text"], "score": h["score"]}
+                                for h in knowledge.search(a.db, a.tenant_id, q, limit)]}
+        except (llm.AiUnavailable, vectorstore.VectorError) as e:
+            raise HTTPException(503, str(e)) from e
+    return run(a, "knowledge.search", "knowledge:read", {"q": q[:200]}, fn)
 
 
 @router.get("/inbox/conversations")

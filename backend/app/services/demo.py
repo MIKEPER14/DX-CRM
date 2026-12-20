@@ -105,6 +105,17 @@ def remove_demo(db: Session) -> dict:
 
         keys += [k for k in db.scalars(select(ReportDelivery.storage_key).where(ReportDelivery.tenant_id.in_(ids)))
                  if k]
+        from ..models import KnowledgeSource
+        from . import vectorstore
+
+        for sid, k in db.execute(select(KnowledgeSource.id, KnowledgeSource.storage_key)
+                                 .where(KnowledgeSource.tenant_id.in_(ids))).all():
+            if k:
+                keys.append(k)
+            try:
+                vectorstore.delete_source(sid)
+            except vectorstore.VectorError:
+                pass  # Qdrant parado: os vetores ficam órfãos mas inacessíveis (o texto é apagado do PostgreSQL)
     for k in keys:
         storage.delete(k)
     users = db.execute(delete(User).where(User.is_demo.is_(True))).rowcount
@@ -390,6 +401,7 @@ def _seed_demo(db: Session, password: str, seed: int = 42) -> dict:
     _seed_fase6(db, tenants, users_by_tenant, seeded, now, random.Random(seed + 6))
     _seed_fase7(db, tenants, now, random.Random(seed + 7))
     _seed_fase8(db, tenants, users_by_tenant)
+    _seed_fase9(db, tenants, users_by_tenant)
 
     # Um webhook de exemplo por empresa.
     for t in tenants:
@@ -507,6 +519,47 @@ def _seed_fase8(db: Session, tenants, users_by_tenant) -> None:
                                  enabled=True, created_by=admin.id, is_demo=True)
             sch.next_run_at = next_run(sch)
             db.add(sch)
+    db.flush()
+
+
+DEMO_KNOWLEDGE = [
+    ("Serviços e preços de referência (demo)",
+     "DEMONSTRAÇÃO — conteúdo fictício.\n\nServiços: consulta inicial de avaliação (30 minutos, gratuita), "
+     "plano de tratamento personalizado e acompanhamento mensal.\n\nPreços de referência: consulta de avaliação "
+     "gratuita; plano base a partir de 450 €; plano completo a partir de 1 200 €. Pagamento em 3 prestações sem juros "
+     "a partir de 600 €.\n\nHorário: segunda a sexta, 9h00–19h00; sábado, 9h00–13h00."),
+    ("Perguntas frequentes (demo)",
+     "DEMONSTRAÇÃO — conteúdo fictício.\n\nComo marcar? Pelo formulário do site, WhatsApp ou telefone. Respondemos "
+     "no próprio dia útil.\n\nPosso cancelar? Sim, até 24 horas antes sem custos.\n\nTêm estacionamento? Sim, "
+     "estacionamento gratuito para clientes no piso -1."),
+]
+
+
+def _seed_fase9(db: Session, tenants, users_by_tenant) -> None:
+    """IA (Fase 9): base de conhecimento de exemplo (fica «pendente» até o Ollama a indexar), Lead Scoring por regras,
+    insights calculados a partir dos dados demo (sem texto de IA) e monitores de KPI."""
+    from ..models import KnowledgeSource, KpiMonitor
+    from . import insights, kpi, lead_scoring
+    from .modules import tenant_has
+
+    for t in tenants:
+        admin = users_by_tenant[t.id][0]
+        if tenant_has(db, t.id, "ia"):
+            for title, text in DEMO_KNOWLEDGE:
+                db.add(KnowledgeSource(tenant_id=t.id, title=title, kind="text", text=text, created_by=admin.id,
+                                       is_demo=True))
+            lead_scoring.recalc(db, t.id, record=False)
+            db.flush()
+            insights.generate(db, t.id, with_ai=False)
+        if tenant_has(db, t.id, "relatorios"):
+            for name, metric, comp, thr in [("Novas leads (30 dias) abaixo de 20", "new_leads", "lt", 20),
+                                            ("Taxa de conversão abaixo de 30%", "conversion_rate", "lt", 30),
+                                            ("Tarefas em atraso acima de 10", "tasks_overdue", "gt", 10)]:
+                m = KpiMonitor(tenant_id=t.id, name=f"{name} (demo)", metric=metric, period="30d", comparator=comp,
+                               threshold=thr, notify=True, created_by=admin.id, is_demo=True)
+                db.add(m)
+                db.flush()
+                kpi.check(db, m, notify_change=False)
     db.flush()
 
 

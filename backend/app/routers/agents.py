@@ -117,6 +117,49 @@ def rotate_key(kid: uuid.UUID, ctx: Ctx = Depends(admin)):
     return key_out(k, token)
 
 
+@router.get("/agents/overview")
+def overview(ctx: Ctx = Depends(admin)):
+    """Resumo por agente virtual (Rafael e outros): chaves, ações dos últimos 30 dias, conversas e leads."""
+    from datetime import UTC, datetime, timedelta
+
+    from sqlalchemy import func
+
+    from ..models import Lead
+
+    since = datetime.now(UTC) - timedelta(days=30)
+
+    def scoped(q, model):
+        return q.where(model.tenant_id == ctx.active_tenant_id) if ctx.active_tenant_id else q
+
+    agents: dict[str, dict] = {}
+
+    def row(name: str) -> dict:
+        return agents.setdefault(name, {"agent": name, "keys": 0, "active_keys": 0, "last_used_at": None,
+                                        "actions": {"ok": 0, "denied": 0, "error": 0}, "conversations": 0,
+                                        "paused": 0, "leads_30d": 0, "scopes": []})
+
+    for k in ctx.db.scalars(scoped(select(AgentKey), AgentKey)).all():
+        r = row(k.agent)
+        r["keys"] += 1
+        r["active_keys"] += int(k.is_active)
+        r["scopes"] = sorted(set(r["scopes"]) | set(k.scopes or []))
+        if k.last_used_at and (not r["last_used_at"] or k.last_used_at.isoformat() > r["last_used_at"]):
+            r["last_used_at"] = k.last_used_at.isoformat()
+    for agent, st, n in ctx.db.execute(scoped(select(AgentAction.agent, AgentAction.status, func.count())
+                                              .where(AgentAction.created_at >= since), AgentAction)
+                                       .group_by(AgentAction.agent, AgentAction.status)).all():
+        row(agent)["actions"][st] = row(agent)["actions"].get(st, 0) + n
+    for agent, total, paused in ctx.db.execute(scoped(select(AgentConversation.agent, func.count(),
+                                                             func.count().filter(AgentConversation.paused.is_(True))),
+                                                      AgentConversation).group_by(AgentConversation.agent)).all():
+        row(agent).update(conversations=total, paused=paused)
+    for agent, n in ctx.db.execute(scoped(select(Lead.agent, func.count()).where(Lead.agent.is_not(None),
+                                                                                  Lead.received_at >= since), Lead)
+                                   .group_by(Lead.agent)).all():
+        row(agent)["leads_30d"] = n
+    return sorted(agents.values(), key=lambda a: a["agent"])
+
+
 @router.get("/agents/actions")
 def list_actions(status: str | None = None, limit: int = Query(100, ge=1, le=500), ctx: Ctx = Depends(admin)):
     q = select(AgentAction).order_by(AgentAction.created_at.desc()).limit(limit)
