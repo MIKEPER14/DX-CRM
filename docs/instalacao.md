@@ -88,6 +88,9 @@ scripts\update.ps1             # Windows
 
 Faz cópia de segurança, `git pull`, reconstrói as imagens e aplica migrações automaticamente no arranque.
 
+A partir da Fase 8 há também o serviço `worker` (automações, relatórios agendados e sincronizações em segundo
+plano). Arranca com os restantes; para ver o que está a fazer: `docker compose logs -f worker`.
+
 ## Cópias de segurança
 
 ```bash

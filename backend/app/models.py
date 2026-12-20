@@ -1306,7 +1306,197 @@ class ExternalContactLink(Base):
         UniqueConstraint("tenant_id", "provider", "contact_id", name="uq_ext_link_contact"),
     )
 
+# ---------------------------------------------------------------- Fase 8
+
+
+class Workflow(Base):
+    """Automação comercial: um gatilho e um grafo de blocos (formato React Flow: nodes + edges).
+
+    mode = "test": corre nos eventos reais mas só simula as ações (nada é alterado nem enviado).
+    mode = "live": aplica as ações. Envios (email/WhatsApp) seguem ainda as regras do canal (modo de teste do canal,
+    consentimento, janela de 24 h) e os webhooks só são chamados em modo live.
+    """
+
+    __tablename__ = "workflows"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    name: Mapped[str] = mapped_column(String(160))
+    description: Mapped[str | None] = mapped_column(String(500))
+    trigger_type: Mapped[str] = mapped_column(String(40), index=True)
+    trigger_config: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
+    graph: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
+    enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    mode: Mapped[str] = mapped_column(String(10), default="test")  # test | live
+    category: Mapped[str] = mapped_column(String(20), default="workflow")  # workflow | follow_up | coluna | alerta
+    secret_encrypted: Mapped[str | None] = mapped_column(Text)  # assinatura HMAC dos webhooks de saída
+    run_count: Mapped[int] = mapped_column(Integer, default=0)
+    error_count: Mapped[int] = mapped_column(Integer, default=0)
+    last_run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_error: Mapped[str | None] = mapped_column(Text)
+    activated_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+    activated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = _created()
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+    __table_args__ = (Index("ix_workflows_tenant_trigger", "tenant_id", "trigger_type", "enabled"),)
+
+
+class WorkflowEvent(Base):
+    """Fila persistente de eventos (gatilhos) à espera de serem processados pelo worker."""
+
+    __tablename__ = "workflow_events"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    type: Mapped[str] = mapped_column(String(40))
+    contact_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    opportunity_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    data: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
+    # Só para eventos gerados por verificações periódicas (ex.: ausência de resposta): destino e chave anti-repetição.
+    workflow_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("workflows.id", ondelete="CASCADE")
+    )
+    dedupe_key: Mapped[str | None] = mapped_column(String(200))
+    # Prevenção de ciclos: cadeia de execuções que originou o evento, profundidade e workflows já executados.
+    chain_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    depth: Mapped[int] = mapped_column(Integer, default=0)
+    chain_workflows: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]")
+    status: Mapped[str] = mapped_column(String(12), default="pending")  # pending | done | error
+    error: Mapped[str | None] = mapped_column(Text)
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = _created()
+    processed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    __table_args__ = (
+        Index("ix_workflow_events_pending", "status", "created_at"),
+        Index("uq_workflow_event_dedupe", "workflow_id", "dedupe_key", unique=True,
+              postgresql_where=text("dedupe_key IS NOT NULL")),
+    )
+
+
+class WorkflowRun(Base):
+    """Execução de um workflow: histórico passo a passo, erros e estado de espera."""
+
+    __tablename__ = "workflow_runs"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    workflow_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("workflows.id", ondelete="CASCADE"), index=True
+    )
+    event_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    trigger_type: Mapped[str] = mapped_column(String(40))
+    contact_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), index=True)
+    opportunity_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), index=True)
+    # running | waiting | completed | failed | blocked (ciclo/limite) | cancelled
+    status: Mapped[str] = mapped_column(String(12), default="running")
+    mode: Mapped[str] = mapped_column(String(10), default="test")  # test | live (modo efetivo desta execução)
+    manual: Mapped[bool] = mapped_column(Boolean, default=False)  # "Testar agora" no editor
+    context: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
+    steps: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]")
+    next_node_id: Mapped[str | None] = mapped_column(String(80))
+    resume_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    chain_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    depth: Mapped[int] = mapped_column(Integer, default=0)
+    chain_workflows: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]")
+    error: Mapped[str | None] = mapped_column(Text)
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
+    started_at: Mapped[datetime] = _created()
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    __table_args__ = (
+        Index("ix_workflow_runs_wait", "status", "resume_at"),
+        Index("ix_workflow_runs_wf_started", "workflow_id", "started_at"),
+    )
+
+
+class Notification(Base):
+    """Centro de notificações: alertas internos por utilizador (nunca enviados para fora do CRM)."""
+
+    __tablename__ = "notifications"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(String(30), default="workflow")  # workflow | alerta | marketing | relatorio | sistema
+    severity: Mapped[str] = mapped_column(String(10), default="info")  # info | warning | error | success
+    title: Mapped[str] = mapped_column(String(200))
+    body: Mapped[str | None] = mapped_column(Text)
+    link: Mapped[str | None] = mapped_column(String(300))
+    workflow_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("workflows.id", ondelete="SET NULL")
+    )
+    read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = _created()
+
+    __table_args__ = (Index("ix_notifications_user_read", "user_id", "read_at", "created_at"),)
+
+
+class ReportSchedule(Base):
+    """Envio agendado de um template de relatório (PDF/Excel/CSV) a utilizadores do CRM."""
+
+    __tablename__ = "report_schedules"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    template_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("report_templates.id", ondelete="CASCADE")
+    )
+    name: Mapped[str] = mapped_column(String(160))
+    frequency: Mapped[str] = mapped_column(String(10), default="weekly")  # daily | weekly | monthly
+    weekday: Mapped[int] = mapped_column(Integer, default=0)  # 0 = segunda-feira
+    day_of_month: Mapped[int] = mapped_column(Integer, default=1)
+    hour: Mapped[int] = mapped_column(Integer, default=8)  # hora de Lisboa
+    format: Mapped[str] = mapped_column(String(5), default="pdf")  # pdf | xlsx | csv
+    recipient_ids: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]")  # utilizadores do CRM
+    channel_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("channels.id", ondelete="SET NULL")
+    )
+    mode: Mapped[str] = mapped_column(String(10), default="test")  # test | live
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    next_run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
+    last_run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_status: Mapped[str | None] = mapped_column(String(20))
+    created_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+    authorized_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL")
+    )
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = _created()
+
+
+class ReportDelivery(Base):
+    """Histórico de cada envio agendado; o ficheiro gerado fica disponível para descarga."""
+
+    __tablename__ = "report_deliveries"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    schedule_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("report_schedules.id", ondelete="CASCADE"), index=True
+    )
+    status: Mapped[str] = mapped_column(String(12))  # sent | test | failed
+    recipients: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]")
+    filename: Mapped[str | None] = mapped_column(String(200))
+    storage_key: Mapped[str | None] = mapped_column(String(200))
+    size: Mapped[int] = mapped_column(Integer, default=0)
+    error: Mapped[str | None] = mapped_column(Text)
+    manual: Mapped[bool] = mapped_column(Boolean, default=False)
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = _created()
+
+
 RLS_TABLES = [
+    "workflows",
+    "workflow_events",
+    "workflow_runs",
+    "notifications",
+    "report_schedules",
+    "report_deliveries",
     "newsletter_connections",
     "newsletter_lists",
     "newsletter_campaigns",

@@ -8,6 +8,7 @@ import { ROLE_LABELS, fmtEUR } from "@/lib/format";
 import { useSession, useTheme } from "@/state/session";
 import { Avatar, Badge, Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger } from "@/components/ui";
 import { NAV } from "./nav";
+import { NotificationBell } from "@/pages/Notifications";
 
 function Logo({ collapsed }: { collapsed?: boolean }) {
   return (
@@ -217,6 +218,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <GlobalSearch />
           <div className="ml-auto flex items-center gap-2">
             <TenantSwitcher />
+            <NotificationBell />
             <button onClick={toggle} className="rounded-lg p-2 hover:bg-black/5 dark:hover:bg-white/10" aria-label="Alternar modo claro/escuro">
               {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>

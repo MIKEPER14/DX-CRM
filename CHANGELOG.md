@@ -1,5 +1,31 @@
 # Changelog
 
+## [0.8.0] — 20/12/2026
+### Adicionado (Fase 8)
+- **Workflows visuais** (Automações › Workflows): editor com React Flow, blocos de gatilho, condição (Sim/Não,
+  E/OU), ações e aguardar; 12 gatilhos e 13 ações; variáveis como `{{contact.name}}`; 9 modelos prontos;
+  duplicar, ativar/desativar e histórico de execuções passo a passo.
+- **Modo de teste** por omissão e **Testar agora** (simulação sem alterações). Produção só por administradores,
+  com confirmação e auditoria. Email e WhatsApp seguem as regras da caixa de entrada (consentimento, exclusões,
+  modo de teste do canal); webhooks assinados com HMAC e só para HTTPS público. Demonstração nunca envia.
+- **Worker e fila persistente**: novo serviço `worker` no Docker; eventos guardados na base de dados; controlo de
+  erros e prevenção de ciclos (mesma cadeia, máx. 5 encadeadas, 20 execuções/hora por registo).
+- **Automações e alertas por coluna** no menu de cada coluna do Kanban; página **Follow-ups**.
+- **Alertas de marketing** (gasto sem conversões, aumento do CPA, queda de tráfego, falha de sincronização) e
+  alerta de **avaliação Google** negativa.
+- **Centro de notificações** (sino no topo + página).
+- **Relatórios agendados** (Relatórios › Relatórios agendados): PDF/Excel/CSV, diário/semanal/mensal, histórico de
+  envios; email só em produção.
+- **Sincronização automática** das estatísticas das newsletters.
+- Guia `docs/automacoes.md`.
+
+### Notas
+- Migração `0009` (6 tabelas novas com RLS). O módulo «Automações» é acrescentado às empresas com plano Pro ou
+  Premium; empresas «Sem restrições» já o têm.
+- Novas variáveis (opcionais): `AUTOMATION_POLL_SECONDS`, `AUTOMATION_SCAN_INTERVAL_MINUTES`,
+  `REPORT_SCHEDULE_INTERVAL_MINUTES`, `NEWSLETTER_SYNC_INTERVAL_MINUTES`.
+- Após atualizar execute `docker compose up -d --build` (arranca também o serviço `worker`).
+
 ## [0.7.0] — 20/12/2026
 ### Adicionado (Fase 7)
 - **Planos comerciais e módulos por cliente**: o Super Administrador escolhe Base, Pro, Premium ou Personalizado

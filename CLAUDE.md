@@ -41,6 +41,12 @@ resumido em PLAN.md. Interface e documentação em **Português de Portugal**; m
   de contactos com consentimento (fora de `newsletter_exclusions`) em modo de produção; nunca enviar campanhas.
 - Infinity Response (`services/infinity.py`): só a API oficial HighLevel (`contacts/search`, `contacts/upsert`), CSV/Excel
   e webhook `/api/v1/public/infinity/<chave>`. `external_contact_links.last_hash` evita duplicados e ciclos.
+- Automações (`services/workflows.py`): eventos emitidos a partir de `audit.activity()` (`services/automation_events.py`,
+  só quando há workflow ativo), fila `workflow_events` processada pelo serviço `worker` (`python -m app.worker`;
+  no Docker o backend tem `SCHEDULER_ENABLED=false`). Cadeia em contextvar evita ciclos; `suppressed()` para seeds e
+  testes manuais. Ações externas só em modo de produção e nunca em demo. Pesquisas periódicas em
+  `services/automation_scans.py`; relatórios agendados em `services/report_schedules.py`; notificações em
+  `services/notifications.py`. Módulo `automacoes`.
 - Ficheiros carregados: `services/storage.py` (validação por conteúdo, `UPLOADS_DIR/<empresa>/<uuid>`).
 - `frontend/src`: React Router, TanStack Query, dnd-kit, Recharts, componentes em `components/ui`.
 

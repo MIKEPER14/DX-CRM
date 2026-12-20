@@ -28,6 +28,7 @@ from ..models import (
     SocialDaily,
     SyncRun,
 )
+from .automation_events import emit as emit_event
 from .oauth import access_token
 
 log = logging.getLogger("dx.connectors")
@@ -362,8 +363,17 @@ def sync_gbp(db: Session, a: IntegrationAsset, token: str, start: date, end: dat
                    "reviewer": ((r.get("reviewer") or {}).get("displayName") or "")[:200] or None,
                    "reply": reply.get("comment"), "created_at_ext": _ts(r.get("createTime")),
                    "updated_at_ext": _ts(r.get("updateTime"))})
-    return n + _upsert(db, BusinessReview, rv, ["asset_id", "review_id"],
-                       ["rating", "comment", "reviewer", "reply", "updated_at_ext"])
+    known = set(db.scalars(select(BusinessReview.review_id).where(BusinessReview.asset_id == a.id)))
+    n += _upsert(db, BusinessReview, rv, ["asset_id", "review_id"],
+                 ["rating", "comment", "reviewer", "reply", "updated_at_ext"])
+    # Gatilho «Nova avaliação Google» só para avaliações novas e recentes (não para o histórico da 1.ª sincronização).
+    recent = datetime.now(UTC) - timedelta(days=7)
+    for r in rv:
+        if r["review_id"] not in known and r["created_at_ext"] and r["created_at_ext"] >= recent:
+            emit_event(db, a.tenant_id, "review.created", data={
+                "rating": r["rating"], "comment": (r["comment"] or "")[:1000], "reviewer": r["reviewer"],
+                "location": a.name, "review_id": r["review_id"]})
+    return n
 
 
 def _ts(v: str | None) -> datetime | None:

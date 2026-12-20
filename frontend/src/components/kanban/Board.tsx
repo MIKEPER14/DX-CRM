@@ -13,7 +13,7 @@ import {
   type DragStartEvent,
 } from "@dnd-kit/core";
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import { ArrowLeft, ArrowRight, Copy, MoreVertical, Pencil, Archive, Plus } from "lucide-react";
+import { ArrowLeft, ArrowRight, Copy, MoreVertical, Pencil, Archive, Plus, Zap } from "lucide-react";
 import { toast } from "sonner";
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from "@/components/ui";
 import { ApiError } from "@/lib/api";
@@ -48,6 +48,7 @@ function Column({
   onArchive,
   onShift,
   onAddLead,
+  onAutomations,
   first,
   last,
 }: {
@@ -66,6 +67,7 @@ function Column({
   onArchive: (s: Stage) => void;
   onShift: (s: Stage, dir: -1 | 1) => void;
   onAddLead: (s: Stage) => void;
+  onAutomations?: (s: Stage) => void;
   first: boolean;
   last: boolean;
 }) {
@@ -90,6 +92,9 @@ function Column({
               <MenuContent>
                 <MenuItem onSelect={() => onEdit(stage)}><Pencil className="h-4 w-4" /> Editar coluna</MenuItem>
                 <MenuItem onSelect={() => onDuplicate(stage)}><Copy className="h-4 w-4" /> Duplicar</MenuItem>
+                {onAutomations && (
+                  <MenuItem onSelect={() => onAutomations(stage)}><Zap className="h-4 w-4" /> Automações e alertas</MenuItem>
+                )}
                 <MenuItem disabled={first} onSelect={() => onShift(stage, -1)}><ArrowLeft className="h-4 w-4" /> Mover para a esquerda</MenuItem>
                 <MenuItem disabled={last} onSelect={() => onShift(stage, 1)}><ArrowRight className="h-4 w-4" /> Mover para a direita</MenuItem>
                 <MenuSeparator />
@@ -135,6 +140,7 @@ export function KanbanBoard({
   onArchiveStage,
   onShiftStage,
   onAddLead,
+  onStageAutomations,
 }: {
   board: Board;
   canWrite: boolean;
@@ -146,6 +152,7 @@ export function KanbanBoard({
   onArchiveStage: (s: Stage, count: number) => void;
   onShiftStage: (s: Stage, dir: -1 | 1) => void;
   onAddLead: (s: Stage) => void;
+  onStageAutomations?: (s: Stage) => void;
 }) {
   const stages = board.columns.map((c) => c.stage);
   const serverItems = useMemo<Items>(() => Object.fromEntries(board.columns.map((c) => [c.stage.id, c.cards.map((o) => o.id)])), [board]);
@@ -271,6 +278,7 @@ export function KanbanBoard({
               onArchive={(st) => onArchiveStage(st, (items[st.id] ?? []).length)}
               onShift={onShiftStage}
               onAddLead={onAddLead}
+              onAutomations={onStageAutomations}
               first={i === 0}
               last={i === stages.length - 1}
             />

@@ -100,6 +100,11 @@ def remove_demo(db: Session) -> dict:
     ids = [t.id for t in tenants]
     # Ficheiros carregados nas empresas demo (os registos são apagados em cascata com a empresa).
     keys = list(db.scalars(select(Document.storage_key).where(Document.tenant_id.in_(ids)))) if ids else []
+    if ids:
+        from ..models import ReportDelivery
+
+        keys += [k for k in db.scalars(select(ReportDelivery.storage_key).where(ReportDelivery.tenant_id.in_(ids)))
+                 if k]
     for k in keys:
         storage.delete(k)
     users = db.execute(delete(User).where(User.is_demo.is_(True))).rowcount
@@ -109,6 +114,14 @@ def remove_demo(db: Session) -> dict:
 
 
 def seed_demo(db: Session, password: str, seed: int = 42) -> dict:
+    from .automation_events import suppressed
+
+    # Os dados históricos de demonstração não disparam automações.
+    with suppressed():
+        return _seed_demo(db, password, seed)
+
+
+def _seed_demo(db: Session, password: str, seed: int = 42) -> dict:
     if has_demo(db):
         raise ValueError("Os dados de demonstração já existem. Remova-os antes de os voltar a criar.")
     rng = random.Random(seed)
@@ -376,6 +389,7 @@ def seed_demo(db: Session, password: str, seed: int = 42) -> dict:
     _seed_fase4(db, tenants, pipelines, seeded, now, random.Random(seed + 4))
     _seed_fase6(db, tenants, users_by_tenant, seeded, now, random.Random(seed + 6))
     _seed_fase7(db, tenants, now, random.Random(seed + 7))
+    _seed_fase8(db, tenants, users_by_tenant)
 
     # Um webhook de exemplo por empresa.
     for t in tenants:
@@ -434,6 +448,65 @@ def _seed_fase7(db: Session, tenants, now: datetime, rng: random.Random) -> None
         ])
         x = get_or_create(db, t.id)
         x.is_demo = True
+    db.flush()
+
+
+def _seed_fase8(db: Session, tenants, users_by_tenant) -> None:
+    """Workflows de exemplo (a partir dos modelos), uma simulação de cada e um relatório agendado em modo de teste.
+
+    Nada é inventado: as execuções no histórico são simulações reais do motor sobre os dados demo, e as
+    notificações aparecem quando o worker processa eventos reais (ex.: cartões parados, alertas de marketing).
+    """
+    from ..models import Notification, Pipeline, ReportSchedule, ReportTemplate, Workflow
+    from . import workflow_templates as tpl
+    from . import workflows as wfs
+    from .modules import tenant_has
+    from .report_schedules import next_run
+
+    for t in tenants:
+        if not tenant_has(db, t.id, "automacoes"):
+            continue
+        p = db.scalar(select(Pipeline).where(Pipeline.tenant_id == t.id, Pipeline.is_default.is_(True)))
+        stage = next((st for st in p.stages if st.name == "Por Contactar"), p.stages[0]) if p else None
+        plan = [("nova_lead_contacto", True, "test"), ("follow_up_48h", True, "test"),
+                ("negocio_ganho", True, "live"), ("avaliacao_negativa", False, "test"),
+                ("alerta_marketing", True, "live")]
+        if stage:
+            plan.append(("coluna_tempo_excedido", True, "live"))
+        created = []
+        admin = users_by_tenant[t.id][0]
+        for key, enabled, mode in plan:
+            spec = tpl.TEMPLATES[key]
+            cfg = dict(spec.get("trigger_config") or {})
+            name = spec["name"]
+            if spec.get("needs_stage"):
+                cfg |= {"pipeline_id": str(p.id), "stage_id": str(stage.id)}
+                name = f"Coluna «{stage.name}»: alerta de tempo máximo excedido"
+            w = Workflow(tenant_id=t.id, name=f"{name} (demo)"[:160], description=spec["description"],
+                         category=spec["category"], trigger_type=spec["trigger_type"], trigger_config=cfg,
+                         graph=wfs.validate_graph(db, t.id, spec["graph"]({})), enabled=enabled, mode=mode,
+                         secret_encrypted=wfs.new_secret(), created_by=admin.id,
+                         activated_by=admin.id if enabled else None, activated_at=datetime.now(UTC) if enabled else None,
+                         is_demo=True)
+            db.add(w)
+            created.append(w)
+        db.flush()
+        opp = db.scalar(select(Opportunity).where(Opportunity.tenant_id == t.id, Opportunity.status == OppStatus.open)
+                        .order_by(Opportunity.created_at.desc()).limit(1))
+        if opp:
+            for w in created[:2]:
+                wfs.test_run(db, w, opportunity_id=opp.id, user_id=admin.id)
+        db.add(Notification(tenant_id=t.id, user_id=admin.id, kind="sistema", severity="info",
+                            title="Bem-vindo ao centro de notificações (DEMONSTRAÇÃO)",
+                            body="Aqui aparecem os avisos dos workflows, alertas de colunas e de marketing e os "
+                                 "relatórios agendados.", link="/workflows", is_demo=True))
+        rt = db.scalar(select(ReportTemplate).where(ReportTemplate.tenant_id == t.id).limit(1))
+        if rt:
+            sch = ReportSchedule(tenant_id=t.id, template_id=rt.id, name="Relatório semanal (demo)", frequency="weekly",
+                                 weekday=0, hour=8, format="pdf", recipient_ids=[str(admin.id)], mode="test",
+                                 enabled=True, created_by=admin.id, is_demo=True)
+            sch.next_run_at = next_run(sch)
+            db.add(sch)
     db.flush()
 
 

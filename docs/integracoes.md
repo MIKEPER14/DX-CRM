@@ -212,6 +212,13 @@ Guia completo: [planos-newsletters-infinity.md](planos-newsletters-infinity.md).
 
 Webhook de entrada da Infinity Response: `POST /api/v1/public/infinity/<chave>` com `X-DX-Webhook-Token`.
 
+## Webhooks de saída dos workflows (Fase 8)
+
+A ação «Webhook» de um workflow envia um POST JSON para um endereço `https` público (endereços internos ou privados
+são recusados), só em modo de produção e nunca com dados de demonstração. Cabeçalhos: `X-DX-Event` (gatilho),
+`X-DX-Delivery` (id da execução) e `X-DX-Signature: sha256=<HMAC-SHA256 do corpo>` com o segredo do workflow
+(botão «Ver segredo de assinatura» no editor, só administradores). Ver [automacoes.md](automacoes.md).
+
 ## Integrações pendentes
 
 Google Ads, Meta Ads, GA4, Search Console, Google Business Profile, Google Calendar e Outlook mostram

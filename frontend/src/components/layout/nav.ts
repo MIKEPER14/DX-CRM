@@ -6,6 +6,7 @@ import {
   Briefcase,
   Camera,
   Building2,
+  CalendarClock,
   CalendarDays,
   CheckSquare,
   ClipboardList,
@@ -65,7 +66,7 @@ export const NAV: NavSection[] = [
     title: "Visão geral",
     items: [
       { label: "Dashboard", to: "/", icon: LayoutDashboard },
-      { label: "Centro de notificações", to: "/m/notificacoes", icon: Bell, phase: 8 },
+      { label: "Centro de notificações", to: "/notificacoes", icon: Bell },
       { label: "Calendário", to: "/calendario", icon: CalendarDays, module: "tarefas" },
     ],
   },
@@ -125,14 +126,15 @@ export const NAV: NavSection[] = [
     title: "Automações",
     items: [
       { label: "Webhooks", to: "/webhooks", icon: Webhook, adminOnly: true, module: "captacao" },
-      { label: "Workflows", to: "/m/workflows", icon: Workflow, phase: 8 },
-      { label: "Follow-ups", to: "/m/follow-ups", icon: ListChecks, phase: 8 },
+      { label: "Workflows", to: "/workflows", icon: Workflow, module: "automacoes" },
+      { label: "Follow-ups", to: "/follow-ups", icon: ListChecks, module: "automacoes" },
     ],
   },
   {
     title: "Business Intelligence",
     items: [
       { label: "Relatórios", to: "/relatorios", icon: FileText, module: "relatorios" },
+      { label: "Relatórios agendados", to: "/relatorios-agendados", icon: CalendarClock, module: "relatorios" },
       { label: "Comparação de períodos", to: "/comparacao", icon: GitCompare, module: "relatorios" },
       { label: "Objetivos", to: "/objetivos", icon: Target, module: "relatorios" },
       { label: "Rentabilidade", to: "/rentabilidade", icon: Coins, module: "relatorios" },

@@ -14,6 +14,7 @@ import { OpportunityGrid } from "@/components/kanban/OpportunityGrid";
 import { OpportunityCalendar } from "@/components/kanban/OpportunityCalendar";
 import { PipelinePermissionsDialog } from "@/components/kanban/PipelinePermissionsDialog";
 import { ExportMenu } from "@/components/io/ExportMenu";
+import { StageAutomationsDialog } from "@/components/automations/StageAutomationsDialog";
 import { api, ApiError } from "@/lib/api";
 import { SOURCE_LABELS, fmtEUR, label } from "@/lib/format";
 import { useFacets, useLeadFacets, usePipelines } from "@/lib/hooks";
@@ -21,7 +22,8 @@ import type { Board, Opportunity, Stage } from "@/lib/types";
 import { useSession } from "@/state/session";
 
 function PipelineInner() {
-  const { canWrite, isAdmin, tenantId } = useSession();
+  const { canWrite, isAdmin, tenantId, hasModule } = useSession();
+  const [automations, setAutomations] = useState<Stage | null>(null);
   const qc = useQueryClient();
   const [params, setParams] = useSearchParams();
   const { data: pipelines, isLoading } = usePipelines();
@@ -261,6 +263,7 @@ function PipelineInner() {
             onArchiveStage={(stage, count) => setArchive({ stage, count })}
             onShiftStage={shift}
             onAddLead={(s) => setNewLead({ open: true, stageId: s.id })}
+            onStageAutomations={hasModule("automacoes") ? setAutomations : undefined}
           />
         ) : view === "tabela" ? (
           <OpportunityGrid board={board} onOpen={(o) => setDrawer(o.contact_id)} />
@@ -271,6 +274,7 @@ function PipelineInner() {
         )}
       </div>
 
+      <StageAutomationsDialog stage={automations} onClose={() => setAutomations(null)} />
       <ContactDrawer contactId={drawer} onClose={() => { setDrawer(null); qc.invalidateQueries({ queryKey: ["board"] }); }} />
       <StageDialog open={stageDialog.open} stage={stageDialog.stage} onOpenChange={(o) => setStageDialog({ open: o, stage: o ? stageDialog.stage : null })} onSubmit={(f) => saveStage.mutate(f)} busy={saveStage.isPending} />
       <ArchiveStageDialog open={!!archive} onOpenChange={(o) => !o && setArchive(null)} stage={archive?.stage ?? null} stages={stages} count={archive?.count ?? 0} busy={archiveStage.isPending} onConfirm={(to) => archive && archiveStage.mutate({ stage: archive.stage, to })} />

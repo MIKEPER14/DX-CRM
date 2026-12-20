@@ -39,6 +39,10 @@ Fase 7: `tenants.modules` (módulos contratados; NULL = sem restrições), `news
 `newsletter_campaigns`, `newsletter_exclusions`, `newsletter_pushes`, `external_crm_connections`,
 `external_contact_links`. Todas com `tenant_id` e política RLS (migração `0008`).
 
+Fase 8: `workflows` (gatilho, desenho JSONB, modo teste/produção), `workflow_events` (fila persistente),
+`workflow_runs` (execuções passo a passo, esperas), `notifications`, `report_schedules`, `report_deliveries`. Todas
+com `tenant_id` e política RLS (migração `0009`).
+
 ## Fases
 1. **Arquitetura, Docker, base de dados, autenticação, multiempresa, identidade visual e navegação** — concluída.
 2. **Leads, contactos, empresas, campos personalizados e Kanban totalmente editável** — concluída (tipo de campo "Ficheiros" passa para a Fase 3 com Documentos; automações por coluna na Fase 8).
@@ -47,6 +51,6 @@ Fase 7: `tenants.modules` (módulos contratados; NULL = sem restrições), `news
 5. **Google Analytics, Google Ads, Meta Ads, Search Console, Google Business Profile** — concluída com ligações OAuth diretas às APIs oficiais por empresa (sem Windsor.ai), envio real das conversões atrás do modo de produção e sincronização Google Calendar/Outlook. Fica pendente de credenciais (ver docs/ligacoes-plataformas.md). Alertas de marketing passam para a Fase 8.
 6. **WhatsApp, Messenger, Instagram, Email e caixa de entrada omnicanal** — concluída: caixa em três painéis, canais por empresa em modo de teste por omissão, webhook da Meta com assinatura, email por IMAP/SMTP, chat do website, regras das plataformas (24 h, modelos, `HUMAN_AGENT`, exclusões) e transferência para o agente virtual. A receção real da Meta e o chat no site público dependem da publicação (Fase 10).
 7. **Infinity Response, newsletters e restantes integrações** — concluída, com planos comerciais e módulos por cliente (pedido do Miguel). A Infinity Response usa a API oficial HighLevel (plataforma em que assenta), com alternativa CSV/Excel e webhook. Sincronização automática das newsletters passa para a Fase 8.
-8. Automações e workflows visuais (React Flow), workers e filas persistentes.
+8. **Automações e workflows visuais (React Flow), workers e filas persistentes** — concluída: editor visual, 12 gatilhos, condições e 13 ações, modo de teste, histórico, prevenção de ciclos, automações por coluna, follow-ups, alertas de marketing, centro de notificações, relatórios agendados e sincronização automática das newsletters (ver docs/automacoes.md).
 9. IA local (Ollama, RAG com Qdrant, ferramentas de consulta validadas) e Business Intelligence.
 10. Segurança (2FA, recuperação de palavra-passe, RGPD), otimização, testes E2E e preparação para produção (reverse proxy, HTTPS, Cloudflare Tunnel opcional).
