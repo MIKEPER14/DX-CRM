@@ -22,6 +22,7 @@ from sqlalchemy.orm import Session
 from .. import ratelimit
 from ..config import get_settings
 from ..db import set_rls
+from ..services.modules import tenant_has
 from ..deps import get_db
 from ..models import LeadForm, Pipeline, Stage, TrackingSite, TrackingTouch
 from ..services.ingest import IngestError, infer_source, ingest_lead, normalize
@@ -74,7 +75,7 @@ def track_js():
 def _site(db: Session, key: str) -> TrackingSite:
     set_rls(db, bypass=True)
     site = db.scalar(select(TrackingSite).where(TrackingSite.public_key == key))
-    if not site or not site.is_active:
+    if not site or not site.is_active or not tenant_has(db, site.tenant_id, "captacao"):
         raise HTTPException(404, "Site não encontrado.")
     set_rls(db, tenant_ids=[site.tenant_id])
     return site
@@ -131,7 +132,7 @@ KEY_RE = re.compile(r"^[a-z][a-z0-9_]{0,39}$")
 def _form(db: Session, key: str) -> LeadForm:
     set_rls(db, bypass=True)
     f = db.scalar(select(LeadForm).where(LeadForm.public_key == key))
-    if not f or not f.is_active:
+    if not f or not f.is_active or not tenant_has(db, f.tenant_id, "captacao"):
         raise HTTPException(404, "Formulário não encontrado ou desativado.")
     set_rls(db, tenant_ids=[f.tenant_id])
     return f

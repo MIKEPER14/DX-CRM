@@ -33,6 +33,14 @@ resumido em PLAN.md. Interface e documentação em **Português de Portugal**; m
 - Caixa de entrada: canais em `services/channel_providers.py`, regras em `services/inbox.py` (`send_message` é o
   único caminho de envio, para pessoas e agentes). Canais começam em modo de teste; demo nunca envia. Webhook da
   Meta valida `X-Hub-Signature-256`; email por IMAP só leitura. Nos testes, `_smtp`/`_imap` são substituídos.
+- Planos e módulos (`services/modules.py`): `deps.get_ctx` bloqueia rotas de módulos não contratados pelo caminho
+  (`PATH_RULES`); endpoints públicos, API dos agentes e tarefas automáticas usam `tenant_has`. Rotas de um módulo novo:
+  acrescentar a regra em `PATH_RULES` e `module` no item de `nav.ts`/`ModuleGate` no frontend. `Tenant.modules = None`
+  significa sem restrições.
+- Newsletters (`services/newsletter_providers.py`, `services/newsletters.py`): só leitura de estatísticas/listas e envio
+  de contactos com consentimento (fora de `newsletter_exclusions`) em modo de produção; nunca enviar campanhas.
+- Infinity Response (`services/infinity.py`): só a API oficial HighLevel (`contacts/search`, `contacts/upsert`), CSV/Excel
+  e webhook `/api/v1/public/infinity/<chave>`. `external_contact_links.last_hash` evita duplicados e ciclos.
 - Ficheiros carregados: `services/storage.py` (validação por conteúdo, `UPLOADS_DIR/<empresa>/<uuid>`).
 - `frontend/src`: React Router, TanStack Query, dnd-kit, Recharts, componentes em `components/ui`.
 

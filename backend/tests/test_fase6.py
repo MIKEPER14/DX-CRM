@@ -256,14 +256,14 @@ def test_messenger_instagram_regras_da_meta(tenant_a, meta_env, fake):
     assert body["messaging_type"] == "MESSAGE_TAG" and body["tag"] == "HUMAN_AGENT"
     _set(cid, last_inbound_at=datetime.now(UTC) - timedelta(days=8))
     assert c.post(f"/api/v1/inbox/conversations/{cid}/messages", json={"body": "Olá?"}).status_code == 422
-    # Instagram em teste: anexos não suportados neste canal
+    # Instagram em teste: o anexo fica registado mas nada é enviado (anexos suportados desde a Fase 7)
     att = c.post("/api/v1/inbox/attachments", data={"conversation_id": convs["instagram"]["id"]},
                  files={"file": ("logo.png", PNG, "image/png")})
     assert att.status_code == 201
     r = c.post(f"/api/v1/inbox/conversations/{convs['instagram']['id']}/messages",
                json={"body": "Veja", "attachment_ids": [att.json()["document_id"]]})
-    assert r.status_code == 422 and "Anexos" in r.json()["detail"]
-    assert len(fake.find("POST", "/messages")) == 2
+    assert r.status_code == 201 and r.json()["status"] == "test"
+    assert len(fake.find("POST", "/messages")) == 2 and not fake.find("POST", "message_attachments")
 
 
 class FakeSMTP:

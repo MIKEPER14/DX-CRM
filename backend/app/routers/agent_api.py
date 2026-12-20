@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session
 from .. import ratelimit
 from ..audit import activity
 from ..db import set_rls
+from ..services.modules import not_contracted, tenant_has
 from ..deps import get_db
 from ..models import (
     AgentAction,
@@ -68,6 +69,10 @@ def agent_ctx(request: Request, authorization: str | None = Header(default=None)
         raise HTTPException(401, "Chave de agente inválida ou desativada.")
     if not ratelimit.hit(f"agent:{key.id}", 300):
         raise HTTPException(429, "Limite de pedidos excedido para esta chave.")
+    if not tenant_has(db, key.tenant_id, "agentes"):
+        raise not_contracted("agentes")
+    if request.url.path.startswith("/api/v1/agent/inbox") and not tenant_has(db, key.tenant_id, "comunicacoes"):
+        raise not_contracted("comunicacoes")
     set_rls(db, tenant_ids=[key.tenant_id])
     key.last_used_at = datetime.now(UTC)
     return AgentCtx(key=key, db=db)

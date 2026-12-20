@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from ..models import Contact, IntegrationConnection, Meeting
 from .oauth import access_token
 from .platform_http import PlatformError, request
+from .modules import tenant_has
 
 GCAL = "https://www.googleapis.com/calendar/v3/calendars/primary/events"
 GRAPH = "https://graph.microsoft.com/v1.0/me/events"
@@ -97,6 +98,8 @@ def sync_calendars(db: Session, tenant_id=None, user_id=None, limit: int = 200) 
         q = q.where(IntegrationConnection.user_id == user_id)
     counts = {"synced": 0, "errors": 0}
     for conn in db.scalars(q).all():
+        if not tenant_has(db, conn.tenant_id, "tarefas"):
+            continue
         meetings = db.scalars(select(Meeting).where(
             Meeting.tenant_id == conn.tenant_id, Meeting.owner_id == conn.user_id, Meeting.is_demo.is_(False),
             Meeting.starts_at >= datetime.now(UTC) - timedelta(days=7),

@@ -22,6 +22,7 @@ from sqlalchemy.orm import Session
 from .. import ratelimit
 from ..config import get_settings
 from ..db import set_rls
+from ..services.modules import tenant_has
 from ..deps import get_db
 from ..models import Channel, Conversation, Message
 from ..services import channel_providers as prov
@@ -61,7 +62,8 @@ def valid_signature(raw: bytes, header: str | None) -> bool:
 def _channel(db: Session, kind: str, external_id: str) -> Channel | None:
     set_rls(db, bypass=True)
     ch = db.scalar(select(Channel).where(Channel.kind == kind, Channel.external_id == str(external_id)))
-    if not ch or not ch.enabled:
+    # Canais de empresas sem o módulo de comunicações contratado são ignorados.
+    if not ch or not ch.enabled or not tenant_has(db, ch.tenant_id, "comunicacoes"):
         set_rls(db, tenant_ids=[])
         return None
     set_rls(db, tenant_ids=[ch.tenant_id])

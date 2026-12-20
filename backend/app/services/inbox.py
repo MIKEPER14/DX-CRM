@@ -316,9 +316,14 @@ def send_message(db: Session, conv: Conversation, *, sender: str = "user", user:
         body = None
     elif not w.free_text:
         raise SendError(w.reason or "Não é possível enviar por este canal.")
-    if attachment_ids and ch.kind in ("messenger", "instagram"):
-        raise SendError("Anexos ainda não são suportados no Messenger/Instagram a partir do CRM.")
     meta, raw = _attachments_data(db, conv, attachment_ids or [])
+    if raw and ch.kind in ("messenger", "instagram"):
+        # Valida já o formato e o tamanho (também em modo de teste), segundo os limites oficiais da Meta.
+        for _name, ctype, data in raw:
+            try:
+                prov.meta_attachment_type(ch.kind, ctype, len(data))
+            except PlatformError as e:
+                raise SendError(str(e)) from None
     now = datetime.now(UTC)
     m = Message(tenant_id=conv.tenant_id, conversation_id=conv.id, direction="out", sender=sender,
                 user_id=user.id if user else None, body=body,

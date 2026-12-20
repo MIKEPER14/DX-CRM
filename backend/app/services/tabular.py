@@ -89,9 +89,9 @@ def _safe(v) -> str | float | int:
     return s
 
 
-def write_csv(headers: list[str], rows: list[list]) -> bytes:
+def write_csv(headers: list[str], rows: list[list], delimiter: str = ";") -> bytes:
     buf = io.StringIO()
-    w = csv.writer(buf, delimiter=";", quoting=csv.QUOTE_MINIMAL)
+    w = csv.writer(buf, delimiter=delimiter, quoting=csv.QUOTE_MINIMAL)
     w.writerow(headers)
     for r in rows:
         w.writerow([_safe(v) for v in r])

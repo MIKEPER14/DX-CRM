@@ -63,10 +63,14 @@ INTEGRATIONS = [
      "description": "Leitura da caixa por IMAP (sem marcar como lida) e respostas por SMTP."},
     {"key": "webchat", "name": "Chat do website", "category": "Comunicações", "phase": 6, "channel": "webchat",
      "description": "Widget de chat do CRM para o website (funciona localmente até à publicação na Fase 10)."},
-    {"key": "email_mkt", "name": "Brevo, Mailchimp, Klaviyo", "category": "Email marketing", "phase": 7,
-     "status": "planned", "description": "Campanhas, listas e exclusões com consentimento."},
-    {"key": "infinity", "name": "Infinity Response", "category": "CRM externo", "phase": 7, "status": "planned",
-     "description": "Depende da documentação oficial do fornecedor; alternativa por CSV/Webhooks."},
+    {"key": "brevo", "name": "Brevo", "category": "Email marketing", "phase": 7, "newsletter": "brevo",
+     "description": "Estatísticas de campanhas, listas e envio de contactos com consentimento (chave de API)."},
+    {"key": "mailchimp", "name": "Mailchimp", "category": "Email marketing", "phase": 7, "newsletter": "mailchimp",
+     "description": "Relatórios de campanhas, audiências e envio de contactos com consentimento (chave de API)."},
+    {"key": "klaviyo", "name": "Klaviyo", "category": "Email marketing", "phase": 7, "newsletter": "klaviyo",
+     "description": "Relatório de valores das campanhas, listas e subscrição com consentimento (chave privada)."},
+    {"key": "infinity", "name": "Infinity Response", "category": "CRM externo", "phase": 7, "external_crm": True,
+     "description": "API oficial HighLevel (token de integração privada), importação/exportação CSV/Excel e webhook."},
     {"key": "ollama", "name": "Ollama (IA local)", "category": "Inteligência Artificial", "phase": 9,
      "status": "planned", "description": "Assistente de análise com ferramentas validadas no backend."},
 ]
@@ -93,7 +97,14 @@ GOOGLE_KINDS = {"ga4": "ga4_property", "google_ads": "ads_customer", "search_con
 def integrations(ctx: Ctx = Depends(get_ctx)):
     from sqlalchemy import select
 
-    from ..models import Channel, ConversionSettings, IntegrationAsset, IntegrationConnection
+    from ..models import (
+        Channel,
+        ConversionSettings,
+        ExternalCrmConnection,
+        IntegrationAsset,
+        IntegrationConnection,
+        NewsletterConnection,
+    )
     from ..services.channel_providers import META_KINDS
     from ..services.oauth import google_ads_missing, missing_settings
 
@@ -112,6 +123,13 @@ def integrations(ctx: Ctx = Depends(get_ctx)):
     kinds = set(ctx.db.scalars(q))
     calendars = set(ctx.db.scalars(cq))
     live = any(s.mode == "live" for s in ctx.db.scalars(sq))
+    nq = select(NewsletterConnection.provider).where(NewsletterConnection.status == "ok")
+    xq = select(ExternalCrmConnection.id).where(ExternalCrmConnection.status == "ok")
+    if ctx.active_tenant_id:
+        nq = nq.where(NewsletterConnection.tenant_id == ctx.active_tenant_id)
+        xq = xq.where(ExternalCrmConnection.tenant_id == ctx.active_tenant_id)
+    newsletters = set(ctx.db.scalars(nq))
+    external_ok = ctx.db.scalar(xq.limit(1)) is not None
     out = []
     for item in INTEGRATIONS:
         item = dict(item)
@@ -131,6 +149,11 @@ def integrations(ctx: Ctx = Depends(get_ctx)):
             missing = [m for m in missing if not getattr(get_settings(), m.lower())]
             item["status"] = "pending" if missing else ("connected" if chan in channels else "available")
             item["missing"] = missing
+        nl = item.pop("newsletter", None)
+        if nl:
+            item["status"], item["missing"] = ("connected" if nl in newsletters else "available"), []
+        if item.pop("external_crm", None):
+            item["status"], item["missing"] = ("connected" if external_ok else "available"), []
         out.append(item)
     return out
 

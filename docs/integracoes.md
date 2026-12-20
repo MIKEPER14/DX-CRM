@@ -190,8 +190,8 @@ Configuração em **Comunicações › Canais** (guia: [canais-comunicacao.md](c
 | Canal | Receção | Envio (só em modo de produção) |
 |---|---|---|
 | WhatsApp Business Cloud API | Webhook da Meta (`messages`, estados de entrega), imagens e documentos descarregados para Documentos | `POST /{phone-number-id}/messages`: texto nas 24 h, modelos aprovados depois, imagens/documentos |
-| Facebook Messenger | Webhook da Meta (`object=page`), ecos ignorados | `POST /{page-id}/messages` (`RESPONSE`; `HUMAN_AGENT` entre 24 h e 7 dias, só pessoas) |
-| Instagram Direct | Webhook da Meta (`object=instagram`) | `POST /{page-id}/messages` com o IGSID |
+| Facebook Messenger | Webhook da Meta (`object=page`), ecos ignorados | `POST /{page-id}/messages` (`RESPONSE`; `HUMAN_AGENT` entre 24 h e 7 dias, só pessoas); anexos por `POST /{page-id}/message_attachments` + `attachment_id` |
+| Instagram Direct | Webhook da Meta (`object=instagram`) | `POST /{page-id}/messages` com o IGSID; anexos por `message_attachments` + `MEDIA_SHARE` |
 | Email | IMAP só leitura (`BODY.PEEK`), a cada `EMAIL_POLL_INTERVAL_MINUTES` | SMTP, como resposta ao último email |
 | Chat do website | Widget `/api/v1/public/chat.js` (domínios autorizados, rate limiting) | Resposta aparece no widget |
 
@@ -199,10 +199,24 @@ O webhook `POST /api/v1/public/meta/webhook` exige a assinatura `X-Hub-Signature
 `META_APP_SECRET`). A verificação (`GET`) usa `META_WEBHOOK_VERIFY_TOKEN`. Todos os canais começam em modo de teste;
 canais e conversas de demonstração nunca enviam.
 
+## Newsletters e Infinity Response (Fase 7)
+
+Guia completo: [planos-newsletters-infinity.md](planos-newsletters-infinity.md).
+
+| Integração | Autenticação | Endpoints oficiais usados |
+|---|---|---|
+| Brevo | Cabeçalho `api-key` | `GET /v3/account`, `GET /v3/contacts/lists`, `GET /v3/emailCampaigns?status=sent&statistics=globalStats`, `POST /v3/contacts` |
+| Mailchimp | HTTP Basic (chave) | `GET /3.0/ping`, `GET /3.0/lists`, `GET /3.0/reports`, `PUT /3.0/lists/{id}/members/{md5(email)}` |
+| Klaviyo | `Authorization: Klaviyo-API-Key`, `revision: 2026-10-15` | `GET /api/lists`, `GET /api/campaigns`, `POST /api/campaign-values-reports`, `POST /api/profile-subscription-bulk-create-jobs` |
+| Infinity Response (HighLevel) | `Bearer` token de integração privada, `Version: v3` | `POST /contacts/search`, `POST /contacts/upsert` |
+
+Webhook de entrada da Infinity Response: `POST /api/v1/public/infinity/<chave>` com `X-DX-Webhook-Token`.
+
 ## Integrações pendentes
 
 Google Ads, Meta Ads, GA4, Search Console, Google Business Profile, Google Calendar e Outlook mostram
 **Pendente** enquanto faltarem as credenciais da aplicação no `.env`, **Disponível** quando estão configuradas e
 **Ligada** quando a empresa tem um recurso ativo. Os canais da Fase 6 mostram **Pendente** enquanto faltar
 `META_APP_SECRET`/`META_WEBHOOK_VERIFY_TOKEN` (WhatsApp, Messenger, Instagram) e **Ligada** quando a empresa tem um
-canal ativo. Brevo/Mailchimp, Infinity e outras ficam para as fases indicadas no [PLAN.md](../PLAN.md). Nenhuma envia mensagens nem altera campanhas.
+canal ativo. Brevo, Mailchimp, Klaviyo e Infinity Response mostram **Disponível** e passam a **Ligada** quando a
+empresa tem uma ligação testada com sucesso. Nenhuma envia mensagens nem altera campanhas.

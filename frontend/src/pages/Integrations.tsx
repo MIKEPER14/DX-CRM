@@ -319,7 +319,7 @@ const STATUS_BADGE: Record<CatalogItem["status"], { label: (i: CatalogItem) => s
 };
 
 function Catalog() {
-  const { isAdmin } = useSession();
+  const { isAdmin, hasModule } = useSession();
   const { data, isLoading } = useQuery({ queryKey: ["catalog"], queryFn: () => api<CatalogItem[]>("/integrations/catalog") });
   if (isLoading) return <Spinner />;
   return (
@@ -341,7 +341,13 @@ function Catalog() {
           {isAdmin && (i.key === "google_ads_conversions" || i.key === "meta_capi") && (
             <Link to="/conversoes" className="mt-3 text-sm font-medium text-brand hover:underline">Configurar conversões →</Link>
           )}
-          {(i.key === "google_calendar" || i.key === "outlook") && i.status !== "pending" && (
+          {["brevo", "mailchimp", "klaviyo"].includes(i.key) && hasModule("newsletters") && (
+            <Link to="/newsletters" className="mt-3 text-sm font-medium text-brand hover:underline">Configurar newsletters →</Link>
+          )}
+          {isAdmin && i.key === "infinity" && hasModule("infinity") && (
+            <Link to="/infinity-response" className="mt-3 text-sm font-medium text-brand hover:underline">Configurar Infinity Response →</Link>
+          )}
+          {(i.key === "google_calendar" || i.key === "outlook") && i.status !== "pending" && hasModule("tarefas") && (
             <Link to="/configuracoes" className="mt-3 text-sm font-medium text-brand hover:underline">Ligar o meu calendário →</Link>
           )}
         </Card>
@@ -351,13 +357,13 @@ function Catalog() {
 }
 
 export default function IntegrationsPage() {
-  const { isAdmin } = useSession();
+  const { isAdmin, hasModule } = useSession();
   const result = useOAuthReturn();
   return (
     <div className="space-y-6">
       <PageHeader title="Integrações" subtitle="Ligações diretas às APIs oficiais (OAuth por cliente). Os dados vêm das plataformas, sem intermediários." />
       <OAuthResult result={result} />
-      {isAdmin && (
+      {isAdmin && hasModule("marketing") && (
         <section>
           <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-muted">Ligações diretas da empresa</h2>
           <DirectConnections />

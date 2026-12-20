@@ -6,6 +6,8 @@ export interface TenantSummary {
   slug: string;
   is_demo: boolean;
   logo_url: string | null;
+  plan?: string;
+  modules?: string[];
 }
 export interface Me {
   id: string;

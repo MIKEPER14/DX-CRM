@@ -35,6 +35,10 @@ Fase 4: `tracking_sites`, `tracking_touches`, `lead_forms`, `agent_keys`, `agent
 `conversion_settings`, `conversion_events`, `proposals`, `documents`. Todas com `tenant_id` e política RLS
 (migração `0005`). Ficheiros guardados fora da base de dados, no volume `uploads`.
 
+Fase 7: `tenants.modules` (módulos contratados; NULL = sem restrições), `newsletter_connections`, `newsletter_lists`,
+`newsletter_campaigns`, `newsletter_exclusions`, `newsletter_pushes`, `external_crm_connections`,
+`external_contact_links`. Todas com `tenant_id` e política RLS (migração `0008`).
+
 ## Fases
 1. **Arquitetura, Docker, base de dados, autenticação, multiempresa, identidade visual e navegação** — concluída.
 2. **Leads, contactos, empresas, campos personalizados e Kanban totalmente editável** — concluída (tipo de campo "Ficheiros" passa para a Fase 3 com Documentos; automações por coluna na Fase 8).
@@ -42,7 +46,7 @@ Fase 4: `tracking_sites`, `tracking_touches`, `lead_forms`, `agent_keys`, `agent
 4. **Webhooks, formulários, tracking, UTMs e integração com Rafael** — concluída (tracking com consentimento, formulários alojados, API do Rafael com permissões e pausa, conversões offline em modo de teste, Propostas, Documentos e campo "Ficheiros"). Sincronização de calendários passa para a Fase 5.
 5. **Google Analytics, Google Ads, Meta Ads, Search Console, Google Business Profile** — concluída com ligações OAuth diretas às APIs oficiais por empresa (sem Windsor.ai), envio real das conversões atrás do modo de produção e sincronização Google Calendar/Outlook. Fica pendente de credenciais (ver docs/ligacoes-plataformas.md). Alertas de marketing passam para a Fase 8.
 6. **WhatsApp, Messenger, Instagram, Email e caixa de entrada omnicanal** — concluída: caixa em três painéis, canais por empresa em modo de teste por omissão, webhook da Meta com assinatura, email por IMAP/SMTP, chat do website, regras das plataformas (24 h, modelos, `HUMAN_AGENT`, exclusões) e transferência para o agente virtual. A receção real da Meta e o chat no site público dependem da publicação (Fase 10).
-7. Infinity Response (após documentação oficial), newsletters (Brevo, Mailchimp, Klaviyo).
+7. **Infinity Response, newsletters e restantes integrações** — concluída, com planos comerciais e módulos por cliente (pedido do Miguel). A Infinity Response usa a API oficial HighLevel (plataforma em que assenta), com alternativa CSV/Excel e webhook. Sincronização automática das newsletters passa para a Fase 8.
 8. Automações e workflows visuais (React Flow), workers e filas persistentes.
 9. IA local (Ollama, RAG com Qdrant, ferramentas de consulta validadas) e Business Intelligence.
 10. Segurança (2FA, recuperação de palavra-passe, RGPD), otimização, testes E2E e preparação para produção (reverse proxy, HTTPS, Cloudflare Tunnel opcional).

@@ -16,6 +16,7 @@ from ..config import get_settings
 from ..db import new_session, set_rls
 from ..models import IntegrationAsset, IntegrationConnection
 from ..ratelimit import _redis
+from .modules import tenant_has
 
 log = logging.getLogger("dx.scheduler")
 _started = False
@@ -50,7 +51,7 @@ def run_data_sync(trigger: str = "auto") -> int:
             try:
                 with db.begin():
                     a = db.get(IntegrationAsset, aid)
-                    if a:
+                    if a and tenant_has(db, a.tenant_id, "marketing"):
                         sync_asset(db, a, trigger=trigger)
                         n += 1
             except Exception:  # noqa: BLE001 — um recurso com problemas não impede os restantes
@@ -103,7 +104,7 @@ def run_email_poll() -> int:
                 with db.begin():
                     set_rls(db, bypass=True)
                     ch = db.get(Channel, cid)
-                    if not ch or prov.missing(ch):
+                    if not ch or prov.missing(ch) or not tenant_has(db, ch.tenant_id, "comunicacoes"):
                         continue
                     set_rls(db, tenant_ids=[ch.tenant_id])
                     try:

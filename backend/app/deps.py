@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from .db import new_session, set_rls
 from .models import STAFF_ROLES, Role, Tenant, User, UserTenantAccess
+from .services.modules import enforce_path
 from .security import SESSION_COOKIE, decode_session_token
 
 
@@ -109,6 +110,11 @@ def get_ctx(
             raise HTTPException(403, "Sem acesso a esta empresa.")
         ctx.tenant_ids = [user.tenant_id]
         ctx.active_tenant_id = user.tenant_id
+
+    # Módulos contratados: bloqueia rotas de módulos que a empresa ativa não tem no seu plano.
+    path = request.url.path
+    api_path = path[len("/api/v1"):] if path.startswith("/api/v1") else path
+    enforce_path(db, ctx.tenant_ids, ctx.active_tenant_id, ctx.global_view, api_path)
 
     # A partir daqui todas as consultas ficam limitadas pelo RLS.
     set_rls(db, tenant_ids=ctx.tenant_ids, bypass=ctx.global_view)

@@ -96,6 +96,8 @@ class Tenant(Base):
     name: Mapped[str] = mapped_column(String(200))
     slug: Mapped[str] = mapped_column(String(80), unique=True)
     plan: Mapped[str] = mapped_column(String(40), default="standard")
+    # Módulos contratados (ver services/modules.py). None = sem restrições (todos os módulos).
+    modules: Mapped[list | None] = mapped_column(JSONB, nullable=True)
     sector: Mapped[str | None] = mapped_column(String(120))
     logo_url: Mapped[str | None] = mapped_column(String(500))
     is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
@@ -1139,7 +1141,179 @@ class MessageTemplate(Base):
 
     __table_args__ = (UniqueConstraint("channel_id", "name", "language", name="uq_template_name_lang"),)
 
+
+# ---------------------------------------------------------------- Fase 7: newsletters e Infinity Response
+
+
+class NewsletterConnection(Base):
+    """Ligação de uma empresa a uma plataforma de email marketing (Brevo, Mailchimp, Klaviyo) por chave de API.
+
+    Só leitura de estatísticas e listas; a única escrita possível é adicionar contactos com consentimento a uma lista,
+    e apenas em `mode = live` (ativado por um administrador). Nunca são enviadas campanhas a partir do CRM."""
+
+    __tablename__ = "newsletter_connections"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    provider: Mapped[str] = mapped_column(String(20))  # brevo | mailchimp | klaviyo
+    name: Mapped[str] = mapped_column(String(120))
+    config: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
+    secrets_enc: Mapped[str | None] = mapped_column(Text)
+    mode: Mapped[str] = mapped_column(String(10), default="test")  # test | live
+    status: Mapped[str] = mapped_column(String(20), default="pending")  # pending | ok | error
+    last_error: Mapped[str | None] = mapped_column(String(500))
+    last_sync_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = _created()
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class NewsletterList(Base):
+    __tablename__ = "newsletter_lists"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    connection_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("newsletter_connections.id", ondelete="CASCADE"), index=True
+    )
+    external_id: Mapped[str] = mapped_column(String(120))
+    name: Mapped[str] = mapped_column(String(300))
+    member_count: Mapped[int | None] = mapped_column(Integer)
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
+    synced_at: Mapped[datetime] = _created()
+
+    __table_args__ = (UniqueConstraint("connection_id", "external_id", name="uq_newsletter_list"),)
+
+
+class NewsletterCampaign(Base):
+    """Estatísticas de uma campanha, tal como devolvidas pela plataforma (sem estimativas do CRM)."""
+
+    __tablename__ = "newsletter_campaigns"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    connection_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("newsletter_connections.id", ondelete="CASCADE"), index=True
+    )
+    external_id: Mapped[str] = mapped_column(String(120))
+    name: Mapped[str] = mapped_column(String(300))
+    subject: Mapped[str | None] = mapped_column(String(500))
+    status: Mapped[str | None] = mapped_column(String(40))
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
+    recipients: Mapped[int | None] = mapped_column(Integer)
+    delivered: Mapped[int | None] = mapped_column(Integer)
+    opens_unique: Mapped[int | None] = mapped_column(Integer)
+    clicks_unique: Mapped[int | None] = mapped_column(Integer)
+    unsubscribes: Mapped[int | None] = mapped_column(Integer)
+    bounces: Mapped[int | None] = mapped_column(Integer)
+    complaints: Mapped[int | None] = mapped_column(Integer)
+    open_rate: Mapped[float | None] = mapped_column(Float)
+    click_rate: Mapped[float | None] = mapped_column(Float)
+    conversions: Mapped[int | None] = mapped_column(Integer)
+    revenue: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+    raw: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
+    synced_at: Mapped[datetime] = _created()
+
+    __table_args__ = (UniqueConstraint("connection_id", "external_id", name="uq_newsletter_campaign"),)
+
+
+class NewsletterExclusion(Base):
+    """Emails que nunca são enviados para listas de newsletter (pedido do titular, descadastro, bounce...)."""
+
+    __tablename__ = "newsletter_exclusions"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    email: Mapped[str] = mapped_column(String(320))
+    reason: Mapped[str | None] = mapped_column(String(300))
+    source: Mapped[str] = mapped_column(String(20), default="manual")  # manual | csv | crm | plataforma
+    user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = _created()
+
+    __table_args__ = (UniqueConstraint("tenant_id", "email", name="uq_newsletter_exclusion"),)
+
+
+class NewsletterPush(Base):
+    """Registo de cada envio de contactos (com consentimento) para uma lista da plataforma."""
+
+    __tablename__ = "newsletter_pushes"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    connection_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("newsletter_connections.id", ondelete="CASCADE"), index=True
+    )
+    list_external_id: Mapped[str] = mapped_column(String(120))
+    list_name: Mapped[str | None] = mapped_column(String(300))
+    mode: Mapped[str] = mapped_column(String(10))  # test | live
+    status: Mapped[str] = mapped_column(String(20))  # simulated | done | partial | error
+    eligible: Mapped[int] = mapped_column(Integer, default=0)
+    sent: Mapped[int] = mapped_column(Integer, default=0)
+    skipped_no_consent: Mapped[int] = mapped_column(Integer, default=0)
+    skipped_excluded: Mapped[int] = mapped_column(Integer, default=0)
+    errors: Mapped[int] = mapped_column(Integer, default=0)
+    details: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
+    user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = _created()
+
+
+class ExternalCrmConnection(Base):
+    """Ligação a um CRM externo (Infinity Response). Uma por empresa e fornecedor.
+
+    A Infinity Response é uma plataforma em marca branca da HighLevel: a API usada é a API oficial HighLevel
+    (LeadConnector) com um token de integração privada da subconta. Sem token, a integração fica pendente e
+    funciona por CSV/Excel e por webhook autorizado."""
+
+    __tablename__ = "external_crm_connections"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    provider: Mapped[str] = mapped_column(String(30), default="infinity_response")
+    config: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
+    secrets_enc: Mapped[str | None] = mapped_column(Text)
+    mode: Mapped[str] = mapped_column(String(10), default="test")  # test | live
+    status: Mapped[str] = mapped_column(String(20), default="pending")  # pending | ok | error
+    last_error: Mapped[str | None] = mapped_column(String(500))
+    webhook_key: Mapped[str] = mapped_column(String(80), unique=True)
+    webhook_secret_enc: Mapped[str] = mapped_column(Text)
+    last_pull_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_push_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    stats: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = _created()
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+    __table_args__ = (UniqueConstraint("tenant_id", "provider", name="uq_external_crm_tenant_provider"),)
+
+
+class ExternalContactLink(Base):
+    """Correspondência contacto do CRM <-> contacto no sistema externo, para evitar duplicados e ciclos.
+
+    `last_hash` guarda a impressão digital dos dados trocados na última sincronização (em qualquer sentido):
+    se os dados não mudaram desde então, nada é reenviado."""
+
+    __tablename__ = "external_contact_links"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    provider: Mapped[str] = mapped_column(String(30))
+    contact_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("contacts.id", ondelete="CASCADE"), index=True
+    )
+    external_id: Mapped[str] = mapped_column(String(120))
+    last_hash: Mapped[str | None] = mapped_column(String(64))
+    last_direction: Mapped[str | None] = mapped_column(String(10))  # in | out
+    remote_tags: Mapped[list[str]] = mapped_column(ARRAY(String(120)), default=list, server_default="{}")
+    synced_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "provider", "external_id", name="uq_ext_link_external"),
+        UniqueConstraint("tenant_id", "provider", "contact_id", name="uq_ext_link_contact"),
+    )
+
 RLS_TABLES = [
+    "newsletter_connections",
+    "newsletter_lists",
+    "newsletter_campaigns",
+    "newsletter_exclusions",
+    "newsletter_pushes",
+    "external_crm_connections",
+    "external_contact_links",
     "channels",
     "conversations",
     "messages",

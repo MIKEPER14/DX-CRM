@@ -72,6 +72,13 @@ e `gestor@demo.dx-crm.example`, todos com a palavra-passe `DEMO_PASSWORD` do `.e
 Todos os registos têm `is_demo = true` e podem ser removidos em **Configurações → Dados de demonstração**
 (ou `docker compose exec backend python -m app.cli remove-demo`). Os dados reais nunca são tocados.
 
+Na demonstração, a **Ginásio Vitalidade** tem o plano **Base** e a **Loja Verde Online** o plano **Pro**, para ver
+o menu limitado aos módulos contratados (`admin4` e `admin5`). As restantes empresas demo não têm restrições.
+
+As chaves das plataformas de newsletter (Brevo, Mailchimp, Klaviyo) e o token da Infinity Response **não vão para o
+`.env`**: são de cada cliente e introduzem-se no próprio CRM (guardadas cifradas). Ver
+[planos-newsletters-infinity.md](planos-newsletters-infinity.md).
+
 ## Atualizar
 
 ```bash
