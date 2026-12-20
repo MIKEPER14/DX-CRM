@@ -4,6 +4,7 @@ import {
   Bell,
   Bot,
   Briefcase,
+  Camera,
   Building2,
   CalendarDays,
   CheckSquare,
@@ -22,8 +23,11 @@ import {
   Mail,
   Megaphone,
   MessageCircle,
+  MessageSquareText,
+  MessagesSquare,
   MousePointerClick,
   Plug,
+  Radio,
   Repeat,
   Search,
   ShieldCheck,
@@ -46,6 +50,7 @@ export interface NavItem {
   to: string;
   icon: LucideIcon;
   phase?: number; // definido = módulo ainda não disponível
+  end?: boolean; // ativo só no caminho exato
   adminOnly?: boolean;
   superOnly?: boolean;
 }
@@ -79,10 +84,14 @@ export const NAV: NavSection[] = [
   {
     title: "Comunicações",
     items: [
-      { label: "Caixa de Entrada", to: "/m/caixa-entrada", icon: Inbox, phase: 6 },
-      { label: "WhatsApp", to: "/m/whatsapp", icon: MessageCircle, phase: 6 },
-      { label: "Email", to: "/m/email", icon: Mail, phase: 6 },
-      { label: "Histórico de Comunicações", to: "/m/historico-comunicacoes", icon: Activity, phase: 6 },
+      { label: "Caixa de Entrada", to: "/caixa-entrada", icon: Inbox, end: true },
+      { label: "WhatsApp", to: "/caixa-entrada/whatsapp", icon: MessageCircle },
+      { label: "Email", to: "/caixa-entrada/email", icon: Mail },
+      { label: "Facebook Messenger", to: "/caixa-entrada/messenger", icon: MessagesSquare },
+      { label: "Instagram", to: "/caixa-entrada/instagram", icon: Camera },
+      { label: "Chat do website", to: "/caixa-entrada/chat", icon: MessageSquareText },
+      { label: "Histórico de Comunicações", to: "/historico-comunicacoes", icon: Activity },
+      { label: "Canais", to: "/canais", icon: Radio, adminOnly: true },
     ],
   },
   {

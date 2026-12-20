@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bot, Hand, Mail, MessagesSquare, Phone, Play, Save, Trophy } from "lucide-react";
+import { Bot, Hand, Mail, Phone, Play, Save, Trophy } from "lucide-react";
 import { toast } from "sonner";
 import { Avatar, Badge, Button, Drawer, Empty, Field, Input, Select, Spinner, Tabs, Textarea } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
@@ -9,6 +9,7 @@ import { useCustomFields, useFacets } from "@/lib/hooks";
 import type { Company, Contact, CustomField, CustomValues, HistoryItem, Lead, Opportunity, Paged } from "@/lib/types";
 import { CustomFieldsForm, editableValues, fieldErrors } from "@/components/custom/CustomFieldsForm";
 import { useSession } from "@/state/session";
+import { ContactConversations } from "@/components/inbox/ContactConversations";
 import { ContactAgenda } from "@/components/agenda/ContactAgenda";
 import { MEETING_STATUS_LABELS } from "@/components/agenda/AgendaDialogs";
 import type { MeetingStatus, Touch } from "@/lib/types";
@@ -37,9 +38,7 @@ type TabKey =
   | "consentimentos";
 
 /** Separadores cujos módulos chegam em fases seguintes: mensagem informativa, sem botões. */
-const PLANNED_TABS: Partial<Record<TabKey, { title: string; phase: number; icon: React.ReactNode }>> = {
-  conversas: { title: "Conversas (WhatsApp, Email, Messenger, Instagram)", phase: 6, icon: <MessagesSquare className="h-8 w-8" /> },
-};
+const PLANNED_TABS: Partial<Record<TabKey, { title: string; phase: number; icon: React.ReactNode }>> = {};
 
 const HISTORY_LABEL: Record<string, string> = {
   stage_changed: "Mudança de fase",
@@ -456,6 +455,7 @@ export function ContactDrawer({ contactId, onClose }: { contactId: string | null
                 Este separador fica ligado aos registos deste contacto quando o módulo for disponibilizado (ver plano de fases).
               </Empty>
             )}
+            {tab === "conversas" && <ContactConversations contactId={c.id} />}
             {tab === "documentos" && (
               <DocumentsPanel target={{ contact_id: c.id }} query={{ contact_id: c.id }} opportunities={data.opportunities.map((o) => ({ id: o.id, title: o.title }))} />
             )}

@@ -16,6 +16,11 @@ from sqlalchemy.orm import Session
 
 from ..audit import activity
 from ..models import (
+    Channel,
+    Conversation,
+    Message,
+    MessageTemplate,
+    QuickReply,
     Document,
     LeadForm,
     Proposal,
@@ -272,7 +277,7 @@ def seed_demo(db: Session, password: str, seed: int = 42) -> dict:
             lead_score=lead.lead_score or rng.randint(10, 90), tags=rng.sample(["vip", "urgente", "orçamento", "retorno"], k=rng.randint(0, 2)),
             attribution={**lead.attribution, "source": lead.source, "channel": lead.channel, "agent": lead.agent},
             ai_qualification=lead.qualification, is_demo=True, position=rng.uniform(0, 100000),
-            unread_messages=rng.choice([0, 0, 0, 1, 2]) if outcome == "open" else 0,
+            unread_messages=0,  # calculado a partir das conversas demo (Fase 6)
         )
         o.created_at = lead.received_at
         if value and rng.random() < 0.5:
@@ -365,6 +370,7 @@ def seed_demo(db: Session, password: str, seed: int = 42) -> dict:
 
     _seed_agenda_and_bi(db, tenants, users_by_tenant, seeded, now, random.Random(seed + 3))
     _seed_fase4(db, tenants, pipelines, seeded, now, random.Random(seed + 4))
+    _seed_fase6(db, tenants, users_by_tenant, seeded, now, random.Random(seed + 6))
 
     # Um webhook de exemplo por empresa.
     for t in tenants:
@@ -538,4 +544,97 @@ def _seed_fase4(db: Session, tenants, pipelines, seeded, now: datetime, rng: ran
             consent_text="Aceito que os meus dados sejam usados para me contactarem sobre este pedido.",
             consent_required=True, pipeline_id=p.id, stage_id=p.stages[0].id, default_tags=["formulário"],
             is_demo=True))
+    db.flush()
+
+
+DEMO_THREADS = [
+    ["Olá, boa tarde. Vi o vosso anúncio e gostava de saber preços.", "Olá! Obrigado pelo contacto. Para que serviço "
+     "seria?", "Gestão de campanhas no Google Ads, para uma clínica.", "Perfeito. Podemos marcar uma chamada amanhã?",
+     "Sim, depois das 15h."],
+    ["Bom dia, ainda estão a aceitar novos clientes?", "Bom dia! Sim, estamos. Em que podemos ajudar?",
+     "Precisamos de um website novo com loja online."],
+    ["Recebi a proposta, obrigado. Tenho uma dúvida sobre a mensalidade.", "Claro, diga-nos qual é a dúvida.",
+     "O valor inclui o investimento em anúncios?"],
+    ["Olá, podem ligar-me? Prefiro falar por telefone."],
+    ["Boa tarde, queria reagendar a reunião de quinta-feira.", "Sem problema. Que dia lhe dá jeito?",
+     "Pode ser na segunda de manhã?", "Segunda às 10h fica marcado."],
+]
+
+
+def _seed_fase6(db: Session, tenants, users_by_tenant, seeded, now: datetime, rng: random.Random) -> None:
+    """Canais, respostas rápidas, modelos e conversas de DEMONSTRAÇÃO (nunca enviam mensagens)."""
+    for t in tenants:
+        chans = {}
+        for kind, name in [("whatsapp", "WhatsApp (demo)"), ("messenger", "Facebook Messenger (demo)"),
+                           ("instagram", "Instagram (demo)"), ("email", "Email geral (demo)"),
+                           ("webchat", "Chat do website (demo)")]:
+            ext = ("dxc_" if kind == "webchat" else "demo_") + random_token(18)
+            cfg = {"title": "Fale connosco", "greeting": "Olá! Em que podemos ajudar? (demonstração)"} \
+                if kind == "webchat" else ({"address": "geral@cliente.example"} if kind == "email" else {})
+            ch = Channel(tenant_id=t.id, kind=kind, name=name, external_id=ext, config=cfg, mode="test",
+                         enabled=True, status="ok", is_demo=True)
+            db.add(ch)
+            chans[kind] = ch
+        db.flush()
+        db.add_all([
+            QuickReply(tenant_id=t.id, shortcut="ola", title="Saudação",
+                       body="Olá! Obrigado pelo contacto. Em que podemos ajudar?"),
+            QuickReply(tenant_id=t.id, shortcut="horario", title="Horário",
+                       body="O nosso horário é de segunda a sexta, das 9h às 18h."),
+            QuickReply(tenant_id=t.id, shortcut="reuniao", title="Propor reunião",
+                       body="Podemos marcar uma chamada de 20 minutos? Diga-nos o dia e a hora que lhe dão mais jeito."),
+            MessageTemplate(tenant_id=t.id, channel_id=chans["whatsapp"].id, name="confirmacao_reuniao",
+                            language="pt_PT", category="UTILITY", status="APPROVED", synced_at=now,
+                            components=[{"type": "BODY", "text": "Olá {{1}}, confirmamos a nossa reunião para {{2}}. "
+                                                                 "Até breve!"}]),
+            MessageTemplate(tenant_id=t.id, channel_id=chans["whatsapp"].id, name="retomar_contacto",
+                            language="pt_PT", category="UTILITY", status="APPROVED", synced_at=now,
+                            components=[{"type": "BODY", "text": "Olá {{1}}, ficou alguma dúvida sobre o nosso "
+                                                                 "último contacto? Estamos ao dispor."}]),
+            MessageTemplate(tenant_id=t.id, channel_id=chans["whatsapp"].id, name="campanha_mensal",
+                            language="pt_PT", category="MARKETING", status="APPROVED", synced_at=now,
+                            components=[{"type": "BODY", "text": "Novidades deste mês: auditoria gratuita às suas "
+                                                                 "campanhas. Responda SIM para saber mais."}]),
+        ])
+        opps = [(o, c, owner) for o, c, owner, _s, outcome in seeded if outcome == "open" and o.tenant_id == t.id]
+        for i, (o, contact, owner) in enumerate(opps[:9]):
+            kind = ["whatsapp", "whatsapp", "messenger", "instagram", "email", "webchat"][i % 6]
+            ch = chans[kind]
+            thread = {"whatsapp": (contact.phone or f"+3519{rng.randint(10000000, 99999999)}").lstrip("+"),
+                      "email": contact.email or f"contacto{i}@cliente.example",
+                      "webchat": "web:demo" + random_token(20)}.get(kind, "demo-" + random_token(12))
+            lines = DEMO_THREADS[i % len(DEMO_THREADS)]
+            # Algumas conversas fora da janela de 24 h, para mostrar as regras dos modelos.
+            start = now - timedelta(hours=rng.choice([2, 5, 20, 30, 70]))
+            conv = Conversation(tenant_id=t.id, channel_id=ch.id, external_thread_id=thread, contact_id=contact.id,
+                                opportunity_id=o.id, display_name=contact.full_name, assigned_user_id=o.owner_id,
+                                subject="Pedido de informação" if kind == "email" else None,
+                                handled_by="agent" if i == 3 else "human", agent="rafael" if i == 3 else None,
+                                is_demo=True)
+            db.add(conv)
+            db.flush()
+            at = start
+            unread = 0
+            for j, text in enumerate(lines):
+                inbound = j % 2 == 0
+                at = at + timedelta(minutes=rng.randint(2, 40))
+                m = Message(tenant_id=t.id, conversation_id=conv.id, direction="in" if inbound else "out",
+                            sender="contact" if inbound else "user", user_id=None if inbound else o.owner_id,
+                            body=text, status="received" if inbound else "test", is_demo=True)
+                m.created_at = at
+                db.add(m)
+                unread = unread + 1 if inbound else 0
+                if inbound:
+                    conv.last_inbound_at = at
+            if i % 3 == 2:
+                unread = 0  # algumas já lidas
+            conv.unread_count = unread
+            conv.last_message_at = at
+            conv.last_preview = lines[-1][:300]
+            if i == 1:
+                db.add(Message(tenant_id=t.id, conversation_id=conv.id, direction="note", sender="user",
+                               user_id=o.owner_id, body="Cliente já pediu orçamento no ano passado. (nota interna)",
+                               status="note", is_demo=True))
+            o.unread_messages = unread
+            o.last_interaction_at = at
     db.flush()

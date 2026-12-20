@@ -1,4 +1,4 @@
-"""Agendador simples (thread em segundo plano): sincroniza dados das plataformas, calendários e envia conversões.
+"""Agendador simples (thread em segundo plano): sincroniza dados das plataformas, calendários, envia conversões e lê as caixas de email dos canais.
 
 Os workers e filas persistentes chegam na Fase 8; até lá este ciclo corre no processo da API, com um bloqueio no
 Redis para que só uma instância execute cada tarefa. Desligar com SCHEDULER_ENABLED=false.
@@ -84,6 +84,39 @@ def run_conversion_send() -> dict:
         db.close()
 
 
+def run_email_poll() -> int:
+    """Lê as caixas IMAP dos canais de email ativos (só leitura; não marca as mensagens como lidas)."""
+    from ..models import Channel
+    from . import channel_providers as prov
+    from .inbox import poll_email
+    from .platform_http import PlatformError
+
+    db = new_session()
+    n = 0
+    try:
+        set_rls(db, bypass=True)
+        with db.begin():
+            ids = db.scalars(select(Channel.id).where(Channel.kind == "email", Channel.enabled.is_(True),
+                                                      Channel.is_demo.is_(False))).all()
+        for cid in ids:
+            try:
+                with db.begin():
+                    set_rls(db, bypass=True)
+                    ch = db.get(Channel, cid)
+                    if not ch or prov.missing(ch):
+                        continue
+                    set_rls(db, tenant_ids=[ch.tenant_id])
+                    try:
+                        n += poll_email(db, ch)
+                    except PlatformError as e:
+                        ch.status, ch.last_error = "error", str(e)[:500]
+            except Exception:  # noqa: BLE001
+                log.exception("Falha ao ler a caixa de email do canal %s", cid)
+    finally:
+        db.close()
+    return n
+
+
 def _loop() -> None:
     s = get_settings()
     last: dict[str, float] = {}
@@ -91,6 +124,7 @@ def _loop() -> None:
         ("data", s.sync_interval_minutes, run_data_sync),
         ("calendar", s.calendar_sync_interval_minutes, run_calendar_sync),
         ("conversions", s.conversions_send_interval_minutes, run_conversion_send),
+        ("email", s.email_poll_interval_minutes, run_email_poll),
     ]
     time.sleep(30)
     while True:

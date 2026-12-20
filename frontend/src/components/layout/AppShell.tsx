@@ -44,7 +44,7 @@ function Sidebar({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?: (
                 <NavLink
                   key={item.to}
                   to={item.to}
-                  end={item.to === "/" || item.to === "/marketing"}
+                  end={item.end || item.to === "/" || item.to === "/marketing"}
                   onClick={onNavigate}
                   title={collapsed ? item.label : undefined}
                   className={({ isActive }) =>

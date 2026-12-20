@@ -51,6 +51,10 @@ As integrações de marketing e calendários precisam de credenciais da aplicaç
 `MICROSOFT_*`). Passo a passo em [ligacoes-plataformas.md](ligacoes-plataformas.md). Sem elas, o CRM funciona
 normalmente e essas integrações ficam "Pendente".
 
+Os canais da caixa de entrada (WhatsApp, Messenger, Instagram) usam a mesma app Meta e precisam também de
+`META_WEBHOOK_VERIFY_TOKEN`; o email só precisa dos dados SMTP/IMAP no próprio canal. Ver
+[canais-comunicacao.md](canais-comunicacao.md).
+
 ## Endereços
 
 | Serviço | Endereço |

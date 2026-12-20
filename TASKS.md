@@ -69,11 +69,27 @@ Legenda: [x] concluído e testado · [ ] por fazer · (Fn) fase prevista
 - [x] Testes: 9 testes novos com as plataformas simuladas (nenhum pedido real), RLS das 9 novas tabelas + teste E2E no browser
 - [ ] Pendente de credenciais: preencher o `.env` segundo o guia e autorizar as contas de cada cliente
 
+## Fase 6 — Caixa de entrada omnicanal ✅
+- [x] Arquitetura modular de canais (WhatsApp Business Cloud API, Facebook Messenger, Instagram Direct, email SMTP/IMAP, chat do website), por empresa, com segredos cifrados
+- [x] Caixa de entrada em três painéis: lista com pesquisa e filtros, conversa com resposta, ficha com contacto, oportunidade, tags e outras conversas; entradas por canal no menu
+- [x] Atribuição, estados, notas internas, respostas rápidas (`/atalho`), modelos do WhatsApp com variáveis, anexos (WhatsApp, email, chat), mensagens por ler (também no Kanban), pesquisa
+- [x] Regras das plataformas: janela de 24 h e modelos aprovados no WhatsApp, `HUMAN_AGENT` até 7 dias no Messenger/Instagram, consentimento para modelos de marketing, «STOP» marca exclusão
+- [x] Modo de teste por omissão (nada é enviado); produção só com dados completos, teste de ligação e confirmação; demo nunca envia
+- [x] Webhook da Meta com verificação e assinatura `X-Hub-Signature-256`, idempotente, estados de entrega, multimédia descarregada para Documentos
+- [x] Email: leitura IMAP só de leitura (ponto de partida na 1.ª leitura), respostas SMTP encadeadas
+- [x] Chat do website: widget sem cookies, domínios autorizados, rate limiting, lead criada quando o visitante deixa email/telefone
+- [x] Mensagens de desconhecidos criam contacto, lead e oportunidade (configurável por canal: funil e fase)
+- [x] Agente virtual: transferir/assumir conversa, API `inbox:reply` (listar, ler, responder com as mesmas regras, devolver a um comercial)
+- [x] Histórico de Comunicações e separador «Conversas» na ficha do contacto (com início de conversa por WhatsApp/email)
+- [x] Dados de demonstração: canais, conversas, respostas rápidas e modelos (marcados DEMO)
+- [x] Testes: 7 testes novos (plataformas e SMTP/IMAP simulados), RLS das 5 novas tabelas + teste E2E no browser
+- [ ] Pendente de credenciais e publicação: `META_WEBHOOK_VERIFY_TOKEN`, tokens dos canais e endereço público (Fase 10) para a Meta entregar mensagens
+
 ## Próximos passos
 - [ ] (F8) Automações por coluna e alertas configuráveis
 - [ ] (F8) Envio agendado de relatórios por email (precisa de workers e envio autorizado de emails)
 - [ ] (F8) Alertas de marketing (quedas de tráfego, orçamento, CPL) com os workers
-- [ ] (F6) Caixa de entrada omnicanal e WhatsApp Business Cloud API
+- [ ] (F7) Envio de anexos no Messenger/Instagram a partir do CRM
 - [ ] (F7) Infinity Response (aguarda documentação oficial), Brevo/Mailchimp/Klaviyo
 - [ ] (F8) Workflows visuais, workers e filas persistentes, notificações
 - [ ] (F9) Assistente Ollama com ferramentas de consulta validadas, RAG, insights

@@ -69,3 +69,17 @@ def request(method: str, url: str, **kw) -> dict:
             return check(c.request(method, url, **kw))
     except httpx.HTTPError as e:
         raise PlatformError(f"Sem ligação à plataforma ({e.__class__.__name__}).") from e
+
+
+def request_bytes(method: str, url: str, max_bytes: int, **kw) -> tuple[bytes, str]:
+    """Descarrega um ficheiro (ex.: multimédia recebida no WhatsApp). Devolve (conteúdo, content-type)."""
+    try:
+        with client() as c:
+            resp = c.request(method, url, **kw)
+    except httpx.HTTPError as e:
+        raise PlatformError(f"Sem ligação à plataforma ({e.__class__.__name__}).") from e
+    if resp.status_code >= 400:
+        check(resp)
+    if len(resp.content) > max_bytes:
+        raise PlatformError("Ficheiro demasiado grande.")
+    return resp.content, resp.headers.get("content-type", "application/octet-stream")

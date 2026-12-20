@@ -166,6 +166,28 @@ Depois a sincronização é automática. Os dados aparecem em **Marketing digita
 Analytics, Google Ads, Meta Ads, Search Console e SEO, Google Business Profile e Facebook e Instagram, com seletor
 de período. Sem ligação, cada página indica que não está ligada.
 
+## Caixa de entrada
+
+**Comunicações → Caixa de Entrada** junta as conversas de WhatsApp, Messenger, Instagram, email e chat do website
+(também há uma entrada por canal no menu). Três painéis:
+
+- **Esquerda:** lista com pesquisa e filtros (Minhas, Sem responsável, Por ler, estado). O número laranja indica
+  mensagens por ler, que também aparecem nos cartões do Kanban.
+- **Centro:** histórico e resposta. Escreva `/` para usar uma resposta rápida, anexe ficheiros (WhatsApp, email,
+  chat) ou use **Nota interna** (só a equipa vê). No WhatsApp, fora das 24 h, use **Modelo**.
+- **Direita:** contacto, oportunidade (pode associar outra do mesmo contacto), outras conversas e janela de resposta.
+
+No topo da conversa escolha o estado, o responsável e **Transferir para agente** / **Assumir conversa**. A faixa azul
+indica quando o canal está em modo de teste: a resposta fica registada mas não é enviada. Na ficha do contacto, o
+separador **Conversas** lista as conversas e permite iniciar uma por WhatsApp (com modelo) ou email.
+**Histórico de Comunicações** mostra todas as mensagens com filtros por canal, sentido, texto e datas.
+
+## Canais (administradores)
+
+**Comunicações → Canais**: criar e editar canais, testar a ligação, sincronizar modelos do WhatsApp, ler o email
+agora, ativar o modo de produção (com confirmação) e gerir as respostas rápidas. Guia:
+[canais-comunicacao.md](canais-comunicacao.md).
+
 ## O meu calendário
 
 **Configurações → O meu calendário**: ligue o Google Calendar ou o Outlook. As reuniões de que é responsável

@@ -64,6 +64,9 @@ class Settings(BaseSettings):
     calendar_sync_interval_minutes: int = 5
     conversions_send_interval_minutes: int = 10
     scheduler_enabled: bool = True
+    # Fase 6: caixa de entrada. Token de verificação do webhook da Meta (WhatsApp, Messenger, Instagram).
+    meta_webhook_verify_token: str = ""
+    email_poll_interval_minutes: int = 2
 
 
 @lru_cache

@@ -30,6 +30,9 @@ resumido em PLAN.md. Interface e documentação em **Português de Portugal**; m
   leitura em `services/connectors.py`; todo o HTTP passa por `services/platform_http.py`, e os testes usam
   `set_transport(httpx.MockTransport)` — nenhum teste fala com as plataformas reais. Sem Windsor.ai.
 - Calendários: CRM → Google/Outlook sem convidados (`sendUpdates=none`), para nunca enviar convites.
+- Caixa de entrada: canais em `services/channel_providers.py`, regras em `services/inbox.py` (`send_message` é o
+  único caminho de envio, para pessoas e agentes). Canais começam em modo de teste; demo nunca envia. Webhook da
+  Meta valida `X-Hub-Signature-256`; email por IMAP só leitura. Nos testes, `_smtp`/`_imap` são substituídos.
 - Ficheiros carregados: `services/storage.py` (validação por conteúdo, `UPLOADS_DIR/<empresa>/<uuid>`).
 - `frontend/src`: React Router, TanStack Query, dnd-kit, Recharts, componentes em `components/ui`.
 

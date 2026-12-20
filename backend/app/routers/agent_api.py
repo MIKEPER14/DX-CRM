@@ -25,7 +25,10 @@ from ..models import (
     AgentAction,
     AgentConversation,
     AgentKey,
+    Channel,
     Contact,
+    Conversation,
+    Message,
     Opportunity,
     Pipeline,
     Role,
@@ -35,6 +38,7 @@ from ..models import (
     Tenant,
     User,
 )
+from ..services import inbox as inbox_svc
 from ..services.agents import contact_paused, find_key, upsert_conversation
 from ..services.companies import find_or_create_company, link_contact
 from ..services.ingest import RAFAEL_KEYS, IngestError, find_contact, ingest_lead, normalize, normalize_phone
@@ -472,3 +476,95 @@ def assign(oid: uuid.UUID, body: AssignIn, a: AgentCtx = Depends(agent_ctx)):
     return run(a, "opportunities.assign", "contacts:assign", {"opportunity_id": str(oid), **body.model_dump(mode="json")}, fn)
 
 
+
+
+# ---------------------------------------------------------------- Caixa de entrada (Fase 6)
+
+
+def _agent_conv(a: AgentCtx, cid: uuid.UUID) -> Conversation:
+    c = a.db.get(Conversation, cid)
+    if not c or c.tenant_id != a.tenant_id:
+        raise HTTPException(404, "Conversa não encontrada.")
+    if c.handled_by != "agent" or (c.agent or "rafael") != a.key.agent:
+        raise HTTPException(409, "Esta conversa está a ser tratada por um comercial.")
+    if contact_paused(a.db, a.tenant_id, c.contact_id):
+        raise HTTPException(409, "Conversa assumida por um comercial: ação do agente suspensa.")
+    return c
+
+
+def _agent_msg(m: Message) -> dict:
+    return {"id": str(m.id), "direction": m.direction, "sender": m.sender, "body": m.body,
+            "template": m.template, "attachments": [{k: v for k, v in x.items() if k != "document_id"}
+                                                    for x in m.attachments or []],
+            "status": m.status, "created_at": m.created_at.isoformat() if m.created_at else None}
+
+
+@router.get("/inbox/conversations")
+def agent_conversations(unread_only: bool = True, a: AgentCtx = Depends(agent_ctx)):
+    """Conversas transferidas para este agente (com mensagens por ler, por omissão)."""
+    def fn():
+        q = (select(Conversation, Channel).join(Channel, Channel.id == Conversation.channel_id)
+             .where(Conversation.tenant_id == a.tenant_id, Conversation.handled_by == "agent",
+                    func.coalesce(Conversation.agent, "rafael") == a.key.agent, Conversation.status != "closed"))
+        if unread_only:
+            q = q.where(Conversation.unread_count > 0)
+        rows = a.db.execute(q.order_by(Conversation.last_message_at.desc()).limit(50)).all()
+        return {"conversations": [
+            {"id": str(c.id), "channel": ch.kind, "contact_id": str(c.contact_id) if c.contact_id else None,
+             "opportunity_id": str(c.opportunity_id) if c.opportunity_id else None, "display_name": c.display_name,
+             "unread_count": c.unread_count, "last_preview": c.last_preview,
+             "last_message_at": c.last_message_at.isoformat() if c.last_message_at else None,
+             "agent_paused": contact_paused(a.db, a.tenant_id, c.contact_id)} for c, ch in rows]}
+    return run(a, "inbox.list", "inbox:reply", {"unread_only": unread_only}, fn)
+
+
+@router.get("/inbox/conversations/{cid}/messages")
+def agent_messages(cid: uuid.UUID, a: AgentCtx = Depends(agent_ctx)):
+    def fn():
+        c = _agent_conv(a, cid)
+        rows = a.db.scalars(select(Message).where(Message.conversation_id == c.id, Message.direction != "note")
+                            .order_by(Message.created_at.desc()).limit(50)).all()
+        ch = a.db.get(Channel, c.channel_id)
+        w = inbox_svc.window(ch, c, "agent")
+        return {"conversation_id": str(c.id), "channel": ch.kind, "can_reply": w.free_text, "reason": w.reason,
+                "messages": [_agent_msg(m) for m in reversed(rows)]}
+    return run(a, "inbox.messages", "inbox:reply", {"conversation_id": str(cid)}, fn)
+
+
+class AgentReplyIn(BaseModel):
+    body: str = Field(min_length=1, max_length=4000)
+
+
+@router.post("/inbox/conversations/{cid}/messages", status_code=201)
+def agent_reply(cid: uuid.UUID, body: AgentReplyIn, a: AgentCtx = Depends(agent_ctx)):
+    """Resposta do agente. Segue as mesmas regras (janela de 24 h, opt-out, modo de teste) que as respostas humanas."""
+    def fn():
+        c = _agent_conv(a, cid)
+        try:
+            m = inbox_svc.send_message(a.db, c, sender="agent", body=body.body, agent=a.key.agent)
+        except inbox_svc.SendError as e:
+            raise HTTPException(422, str(e)) from None
+        inbox_svc.mark_read(a.db, c)
+        return _agent_msg(m)
+    return run(a, "inbox.reply", "inbox:reply", {"conversation_id": str(cid), "body": body.body}, fn)
+
+
+class HandoffIn(BaseModel):
+    reason: str | None = Field(default=None, max_length=500)
+
+
+@router.post("/inbox/conversations/{cid}/handoff")
+def agent_handoff(cid: uuid.UUID, body: HandoffIn, a: AgentCtx = Depends(agent_ctx)):
+    """O agente devolve a conversa a um comercial (fica por ler na caixa de entrada)."""
+    def fn():
+        c = _agent_conv(a, cid)
+        c.handled_by, c.status = "human", "open"
+        c.unread_count = max(c.unread_count or 0, 1)
+        a.db.add(Message(tenant_id=c.tenant_id, conversation_id=c.id, direction="note", sender="agent",
+                         status="note", is_demo=c.is_demo,
+                         body=f"O agente «{a.key.agent}» transferiu a conversa para um comercial."
+                              + (f" Motivo: {body.reason}" if body.reason else "")))
+        a.db.flush()
+        inbox_svc.refresh_opportunity_unread(a.db, c.opportunity_id)
+        return {"conversation_id": str(c.id), "handled_by": "human"}
+    return run(a, "inbox.handoff", "inbox:reply", {"conversation_id": str(cid), **body.model_dump()}, fn)
