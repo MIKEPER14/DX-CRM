@@ -1,4 +1,4 @@
-# Manual de utilização — DX-CRM (Fases 1 a 3)
+# Manual de utilização — DX-CRM
 
 ## Entrar
 
@@ -199,6 +199,25 @@ passam a aparecer no seu calendário (sem convidados: os contactos não recebem 
 (permissões, funil de entrada, comerciais em rotação; o token só é mostrado uma vez), conversas, registo de ações
 e referência da API. Na ficha do contacto, separador **Inteligência Artificial**, qualquer comercial pode
 **Assumir conversa**: o Rafael fica em pausa para esse contacto até alguém carregar em **Retomar agente**.
+
+## Newsletters
+
+**Marketing digital › Newsletters**: estatísticas das campanhas enviadas na Brevo, Mailchimp ou Klaviyo (taxas
+sobre emails entregues; conversões e receita só quando a plataforma as fornece), listas, envio de contactos com
+consentimento para uma lista (simulado em modo de teste) e **Exclusões** (emails que nunca são enviados). Os
+administradores ligam as contas no separador **Ligações**. O CRM nunca cria nem envia campanhas.
+
+## Infinity Response (administradores)
+
+**Administração › Infinity Response**: ligação pela API oficial HighLevel (Location ID + token de integração
+privada), importar e enviar contactos, ficheiros CSV/Excel, webhook autorizado e mapeamento de estados e colunas.
+Ver [planos-newsletters-infinity.md](planos-newsletters-infinity.md).
+
+## Planos e módulos (Super Administrador)
+
+**Administração › Clientes › Plano e módulos**: Base, Pro, Premium ou Personalizado. Os utilizadores do cliente só
+veem os módulos contratados; os restantes mostram «Módulo não incluído no plano» e são recusados pelo servidor.
+Retirar um módulo não apaga dados.
 
 ## Módulos futuros
 

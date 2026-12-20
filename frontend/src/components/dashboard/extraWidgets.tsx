@@ -33,7 +33,9 @@ export function ProgressBar({ pct }: { pct: number | null }) {
 export const goalValue = (g: Goal, v: number) => (g.metric === "revenue" ? fmtEUR(v) : fmtNum(Math.round(v)));
 
 export function GoalsWidget() {
-  const { tenantId } = useSession();
+  const { tenantId: activeTenant, hasModule } = useSession();
+  const contracted = hasModule("relatorios");
+  const tenantId = contracted ? activeTenant : null;
   const today = todayLisbon();
   const { data, isLoading } = useQuery({
     queryKey: ["goals", tenantId, "widget", today],
@@ -42,7 +44,9 @@ export function GoalsWidget() {
   });
   return (
     <Frame title="Objetivos em curso" link={{ to: "/objetivos", label: "Ver objetivos" }}>
-      {!tenantId ? (
+      {!contracted ? (
+        <Empty title="Módulo «Relatórios e BI» não incluído no plano" />
+      ) : !tenantId ? (
         <Empty title="Selecione uma empresa" />
       ) : isLoading ? (
         <Spinner />
@@ -66,7 +70,9 @@ export function GoalsWidget() {
 }
 
 export function AgendaWidget() {
-  const { tenantId } = useSession();
+  const { tenantId: activeTenant, hasModule } = useSession();
+  const contracted = hasModule("tarefas");
+  const tenantId = contracted ? activeTenant : null;
   const today = todayLisbon();
   const { data: meetings, isLoading } = useQuery({
     queryKey: ["agenda-widget", tenantId, "meetings", today],
@@ -80,7 +86,9 @@ export function AgendaWidget() {
   });
   return (
     <Frame title="A minha agenda (7 dias)" link={{ to: "/calendario", label: "Abrir calendário" }}>
-      {!tenantId ? (
+      {!contracted ? (
+        <Empty title="Módulo «Tarefas e calendário» não incluído no plano" />
+      ) : !tenantId ? (
         <Empty title="Selecione uma empresa" />
       ) : isLoading ? (
         <Spinner />

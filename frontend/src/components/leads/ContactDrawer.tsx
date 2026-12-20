@@ -296,7 +296,7 @@ function OpportunityEditor({ o, onSaved }: { o: Opportunity & { stage_name: stri
 }
 
 export function ContactDrawer({ contactId, onClose }: { contactId: string | null; onClose: () => void }) {
-  const { canWrite } = useSession();
+  const { canWrite, hasModule } = useSession();
   const qc = useQueryClient();
   const [tab, setTab] = useState<TabKey>("geral");
   const { data, isLoading, refetch } = useQuery({
@@ -384,20 +384,20 @@ export function ContactDrawer({ contactId, onClose }: { contactId: string | null
               <Tabs<TabKey>
                 value={tab}
                 onChange={setTab}
-                tabs={[
+                tabs={([
                   { key: "geral", label: "Informação Geral" },
                   { key: "historico", label: "Histórico", count: data.history.length },
-                  { key: "conversas", label: "Conversas" },
+                  { key: "conversas", label: "Conversas", module: "comunicacoes" },
                   { key: "oportunidades", label: "Oportunidades", count: data.opportunities.length },
-                  { key: "tarefas", label: "Tarefas" },
-                  { key: "reunioes", label: "Reuniões" },
+                  { key: "tarefas", label: "Tarefas", module: "tarefas" },
+                  { key: "reunioes", label: "Reuniões", module: "tarefas" },
                   { key: "documentos", label: "Documentos" },
-                  { key: "propostas", label: "Propostas" },
+                  { key: "propostas", label: "Propostas", module: "propostas" },
                   { key: "vendas", label: "Vendas", count: data.opportunities.filter((o) => o.status === "won").length },
                   { key: "ia", label: "Inteligência Artificial" },
                   { key: "origem", label: "Origem e Atribuição", count: data.leads.length },
                   { key: "consentimentos", label: "Consentimentos" },
-                ]}
+                ] as { key: TabKey; label: string; count?: number; module?: string }[]).filter((t) => hasModule(t.module))}
               />
             </div>
           </div>
@@ -543,7 +543,7 @@ export function ContactDrawer({ contactId, onClose }: { contactId: string | null
                 ))}
               </div>
             )}
-            {tab === "ia" && <AgentControl contactId={c.id} />}
+            {tab === "ia" && hasModule("agentes") && <AgentControl contactId={c.id} />}
             {tab === "ia" && (
               qualification ? (
                 <dl className="grid gap-2 sm:grid-cols-2">

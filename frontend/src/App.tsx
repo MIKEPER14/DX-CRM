@@ -1,6 +1,7 @@
 import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router";
 import { AppShell } from "@/components/layout/AppShell";
+import { ModuleGate } from "@/components/ModuleGate";
 import { Spinner } from "@/components/ui";
 import { useSession } from "@/state/session";
 import LoginPage from "@/pages/Login";
@@ -22,6 +23,8 @@ const InboxPage = lazy(() => import("@/pages/Inbox"));
 const ChannelsPage = lazy(() => import("@/pages/Channels"));
 const CommunicationsHistoryPage = lazy(() => import("@/pages/CommunicationsHistory"));
 const PlannedPage = lazy(() => import("@/pages/Planned"));
+const NewslettersPage = lazy(() => import("@/pages/Newsletters"));
+const InfinityPage = lazy(() => import("@/pages/InfinityResponse"));
 const ProposalsPage = lazy(() => import("@/pages/Proposals"));
 const FormsPage = lazy(() => import("@/pages/Forms"));
 const TrackingPage = lazy(() => import("@/pages/Tracking"));
@@ -67,35 +70,37 @@ export default function App() {
         <Route path="/admin/campos" element={<CustomFieldsPage />} />
         <Route path="/funil" element={<PipelinePage />} />
         <Route path="/oportunidades" element={<OpportunitiesPage />} />
-        <Route path="/propostas" element={<ProposalsPage />} />
-        <Route path="/vendas" element={<SalesPage />} />
-        <Route path="/tarefas" element={<TasksPage />} />
-        <Route path="/calendario" element={<CalendarPage />} />
-        <Route path="/relatorios" element={<ReportsPage />} />
-        <Route path="/objetivos" element={<GoalsPage />} />
-        <Route path="/comparacao" element={<ComparePage />} />
-        <Route path="/rentabilidade" element={<ProfitabilityPage />} />
-        <Route path="/caixa-entrada" element={<InboxPage />} />
-        <Route path="/caixa-entrada/:canal" element={<InboxPage />} />
-        <Route path="/historico-comunicacoes" element={<CommunicationsHistoryPage />} />
-        <Route path="/canais" element={<ChannelsPage />} />
-        <Route path="/webhooks" element={<WebhooksPage />} />
-        <Route path="/formularios" element={<FormsPage />} />
-        <Route path="/tracking" element={<TrackingPage />} />
-        <Route path="/conversoes" element={<ConversionsPage />} />
-        <Route path="/rafael" element={<RafaelPage />} />
+        <Route path="/propostas" element={<ModuleGate module="propostas"><ProposalsPage /></ModuleGate>} />
+        <Route path="/vendas" element={<ModuleGate module="propostas"><SalesPage /></ModuleGate>} />
+        <Route path="/tarefas" element={<ModuleGate module="tarefas"><TasksPage /></ModuleGate>} />
+        <Route path="/calendario" element={<ModuleGate module="tarefas"><CalendarPage /></ModuleGate>} />
+        <Route path="/relatorios" element={<ModuleGate module="relatorios"><ReportsPage /></ModuleGate>} />
+        <Route path="/objetivos" element={<ModuleGate module="relatorios"><GoalsPage /></ModuleGate>} />
+        <Route path="/comparacao" element={<ModuleGate module="relatorios"><ComparePage /></ModuleGate>} />
+        <Route path="/rentabilidade" element={<ModuleGate module="relatorios"><ProfitabilityPage /></ModuleGate>} />
+        <Route path="/caixa-entrada" element={<ModuleGate module="comunicacoes"><InboxPage /></ModuleGate>} />
+        <Route path="/caixa-entrada/:canal" element={<ModuleGate module="comunicacoes"><InboxPage /></ModuleGate>} />
+        <Route path="/historico-comunicacoes" element={<ModuleGate module="comunicacoes"><CommunicationsHistoryPage /></ModuleGate>} />
+        <Route path="/canais" element={<ModuleGate module="comunicacoes"><ChannelsPage /></ModuleGate>} />
+        <Route path="/webhooks" element={<ModuleGate module="captacao"><WebhooksPage /></ModuleGate>} />
+        <Route path="/formularios" element={<ModuleGate module="captacao"><FormsPage /></ModuleGate>} />
+        <Route path="/tracking" element={<ModuleGate module="captacao"><TrackingPage /></ModuleGate>} />
+        <Route path="/conversoes" element={<ModuleGate module="conversoes"><ConversionsPage /></ModuleGate>} />
+        <Route path="/rafael" element={<ModuleGate module="agentes"><RafaelPage /></ModuleGate>} />
         <Route path="/integracoes" element={<IntegrationsPage />} />
-        <Route path="/marketing" element={<MarketingOverviewPage />} />
-        <Route path="/marketing/google-analytics" element={<AnalyticsPage />} />
-        <Route path="/marketing/google-ads" element={<GoogleAdsPage />} />
-        <Route path="/marketing/meta-ads" element={<MetaAdsPage />} />
-        <Route path="/marketing/search-console" element={<SearchConsolePage />} />
-        <Route path="/marketing/google-business" element={<BusinessProfilePage />} />
-        <Route path="/marketing/redes-sociais" element={<SocialPage />} />
+        <Route path="/marketing" element={<ModuleGate module="marketing"><MarketingOverviewPage /></ModuleGate>} />
+        <Route path="/marketing/google-analytics" element={<ModuleGate module="marketing"><AnalyticsPage /></ModuleGate>} />
+        <Route path="/marketing/google-ads" element={<ModuleGate module="marketing"><GoogleAdsPage /></ModuleGate>} />
+        <Route path="/marketing/meta-ads" element={<ModuleGate module="marketing"><MetaAdsPage /></ModuleGate>} />
+        <Route path="/marketing/search-console" element={<ModuleGate module="marketing"><SearchConsolePage /></ModuleGate>} />
+        <Route path="/marketing/google-business" element={<ModuleGate module="marketing"><BusinessProfilePage /></ModuleGate>} />
+        <Route path="/marketing/redes-sociais" element={<ModuleGate module="marketing"><SocialPage /></ModuleGate>} />
         <Route path="/admin/clientes" element={<ClientsPage />} />
         <Route path="/admin/utilizadores" element={<UsersPage />} />
         <Route path="/admin/auditoria" element={<AuditPage />} />
         <Route path="/configuracoes" element={<SettingsPage />} />
+        <Route path="/newsletters" element={<ModuleGate module="newsletters"><NewslettersPage /></ModuleGate>} />
+        <Route path="/infinity-response" element={<ModuleGate module="infinity"><InfinityPage /></ModuleGate>} />
         <Route path="/m/:module" element={<PlannedPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

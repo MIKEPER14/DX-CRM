@@ -231,7 +231,7 @@ def get_conversation(cid: uuid.UUID, ctx: Ctx = Depends(get_ctx)):
         "window": window_out(ch, c),
         "mode_note": mode_note(ch, c),
         "templates": _templates(ctx, ch),
-        "attachments_supported": ch.kind in ("whatsapp", "email", "webchat"),
+        "attachments_supported": ch.kind in ("whatsapp", "email", "webchat", "messenger", "instagram"),
         "agent_paused": contact_paused(ctx.db, c.tenant_id, c.contact_id),
     }
 

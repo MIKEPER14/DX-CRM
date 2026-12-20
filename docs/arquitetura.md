@@ -66,6 +66,11 @@ Formulários / Rafael / n8n ──► POST /api/v1/hooks/{id}  (token por webhoo
   oportunidade; responsável, `handled_by` humano/agente, por ler, exclusão), **Message** (`in`/`out`/`note`,
   estado de entrega, anexos guardados como Documentos), **QuickReply**, **MessageTemplate** (modelos do WhatsApp).
   `Opportunity.unread_messages` é a soma das conversas. Migração `0007`, todas com RLS.
+- `Tenant.modules` (módulos contratados; NULL = sem restrições), **NewsletterConnection** (chave cifrada, `mode`
+  test/live), **NewsletterList**, **NewsletterCampaign** (valores devolvidos pela plataforma), **NewsletterExclusion**,
+  **NewsletterPush** (registo de cada envio), **ExternalCrmConnection** (Infinity Response: token cifrado, chave e
+  segredo do webhook), **ExternalContactLink** (contacto ↔ ID externo, impressão digital da última troca).
+  Migração `0008`, todas com RLS.
 
 ## Isolamento multiempresa
 
@@ -87,6 +92,9 @@ Formulários / Rafael / n8n ──► POST /api/v1/hooks/{id}  (token por webhoo
 - Limitação de tentativas de login e de pedidos a webhooks (Redis, com alternativa em memória).
 - Cabeçalhos de segurança (X-Frame-Options, nosniff, Referrer-Policy).
 - Auditoria de alterações relevantes (quem, quando, o quê, IP).
+- **Módulos contratados** (Fase 7): `deps.get_ctx` recusa (403 `module_not_contracted`) os pedidos às rotas de
+  módulos fora do plano da empresa ativa; os endpoints públicos, a API dos agentes e as tarefas automáticas fazem a
+  mesma verificação. O frontend apenas esconde o que o servidor já bloqueia.
 - Contentores sem root; PostgreSQL, Redis, Qdrant e Ollama sem portas publicadas.
 - A IA (Fase 9) nunca executará SQL gerado pelo modelo; só ferramentas predefinidas e com permissões.
 - **Endpoints públicos** (`/api/v1/public/…`: tracking e formulários): identificam a chave pública com o RLS em

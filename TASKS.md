@@ -85,12 +85,22 @@ Legenda: [x] concluído e testado · [ ] por fazer · (Fn) fase prevista
 - [x] Testes: 7 testes novos (plataformas e SMTP/IMAP simulados), RLS das 5 novas tabelas + teste E2E no browser
 - [ ] Pendente de credenciais e publicação: `META_WEBHOOK_VERIFY_TOKEN`, tokens dos canais e endereço público (Fase 10) para a Meta entregar mensagens
 
+## Fase 7 — Planos por cliente, newsletters, Infinity Response e restantes integrações ✅
+- [x] Planos comerciais (Base, Pro, Premium, Personalizado) e módulos por empresa, geridos só pelo Super Administrador; empresas antigas ficam «Sem restrições»
+- [x] Bloqueio no servidor (403 `module_not_contracted`) em todas as rotas dos módulos, na API do Rafael, nos webhooks, formulários, tracking, mensagens da Meta e nas tarefas automáticas; menu, rotas e separadores da ficha filtrados no frontend; auditoria das alterações
+- [x] Correção: a lista de clientes e a edição de empresas ficam limitadas às empresas a que o utilizador tem acesso
+- [x] Newsletters: ligações Brevo, Mailchimp e Klaviyo (chave de API cifrada), estatísticas das campanhas e listas (só leitura), envio de contactos com consentimento para listas (modo de teste por omissão), lista de exclusões com importação/exportação
+- [x] Infinity Response: API oficial HighLevel/LeadConnector (pesquisa e upsert de contactos), importação/exportação CSV/Excel com mapeamento de colunas, webhook autorizado, mapeamento de estados para etiquetas, sem duplicados nem ciclos
+- [x] Anexos no Messenger e Instagram (upload + `attachment_id`, limites oficiais validados também em teste)
+- [x] Dados de demonstração: campanhas, listas e exclusões (DEMO), planos Base e Pro em duas empresas demo
+- [x] Testes: 7 testes novos (APIs simuladas), RLS das 7 novas tabelas + teste E2E no browser
+- [ ] Pendente de credenciais: chaves de API das plataformas de newsletter e token de integração privada da Infinity Response de cada cliente; o webhook da Infinity Response precisa de endereço público (Fase 10)
+
 ## Próximos passos
 - [ ] (F8) Automações por coluna e alertas configuráveis
 - [ ] (F8) Envio agendado de relatórios por email (precisa de workers e envio autorizado de emails)
 - [ ] (F8) Alertas de marketing (quedas de tráfego, orçamento, CPL) com os workers
-- [ ] (F7) Envio de anexos no Messenger/Instagram a partir do CRM
-- [ ] (F7) Infinity Response (aguarda documentação oficial), Brevo/Mailchimp/Klaviyo
+- [ ] (F8) Sincronização automática periódica das estatísticas de newsletter (hoje é manual, por causa dos limites da Klaviyo)
 - [ ] (F8) Workflows visuais, workers e filas persistentes, notificações
 - [ ] (F9) Assistente Ollama com ferramentas de consulta validadas, RAG, insights
 - [ ] (F10) Publicação do tracking e dos formulários na Internet (PUBLIC_BASE_URL com HTTPS); até lá só funcionam no computador local

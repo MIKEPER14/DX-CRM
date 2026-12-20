@@ -153,17 +153,68 @@ def wa_download(ch: Channel, media_id: str, max_bytes: int) -> tuple[bytes, str]
 # ---------------------------------------------------------------- Messenger e Instagram (Facebook Login)
 
 
+# Limites oficiais (Messenger: Attachment Upload API; Instagram: "Upload Media for Instagram Messaging").
+META_IMAGE_MAX = 8 * 1024 * 1024
+META_OTHER_MAX = 25 * 1024 * 1024
+IG_TYPES = {
+    "image": {"image/png", "image/jpeg", "image/gif"},
+    "video": {"video/mp4", "video/ogg", "video/x-msvideo", "video/avi", "video/quicktime", "video/webm"},
+    "audio": {"audio/aac", "audio/mp4", "audio/x-m4a", "audio/m4a", "audio/wav", "audio/x-wav", "video/mp4"},
+    "file": {"application/pdf"},
+}
+
+
+def meta_attachment_type(ch_kind: str, ctype: str, size: int) -> str:
+    """Tipo de anexo da Meta (image | video | audio | file) ou PlatformError se não for suportado."""
+    ctype = (ctype or "").split(";")[0].strip().lower()
+    kind = "image" if ctype.startswith("image/") else "video" if ctype.startswith("video/") else \
+        "audio" if ctype.startswith("audio/") else "file"
+    if ch_kind == "instagram" and ctype not in IG_TYPES[kind]:
+        raise PlatformError("O Instagram só aceita imagens PNG/JPEG/GIF, PDF, áudio (AAC, M4A, WAV, MP4) e vídeo "
+                            "(MP4, OGG, AVI, MOV, WEBM).")
+    limit = META_IMAGE_MAX if kind == "image" else META_OTHER_MAX
+    if size > limit:
+        raise PlatformError(f"Anexo demasiado grande ({'8' if kind == 'image' else '25'} MB no máximo).")
+    return kind
+
+
+def _ascii_name(name: str) -> str:
+    """A Meta não aceita nomes de ficheiro com caracteres não ASCII."""
+    import unicodedata
+    clean = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
+    clean = re.sub(r"[^A-Za-z0-9._-]+", "_", clean).strip("._") or "anexo"
+    return clean[:100]
+
+
 def meta_send(ch: Channel, out: Outgoing) -> str:
-    if out.attachments:
-        raise PlatformError("Anexos ainda não são suportados no Messenger/Instagram a partir do CRM.")
-    body = {"recipient": {"id": out.to}, "message": {"text": (out.body or "")[:1000 if ch.kind == "instagram" else 2000]}}
+    token = get_secrets(ch).get("page_access_token", "")
+    page = ch.config["page_id"]
+    base = {"recipient": {"id": out.to}}
     if out.tag:
-        body.update({"messaging_type": "MESSAGE_TAG", "tag": out.tag})
+        base.update({"messaging_type": "MESSAGE_TAG", "tag": out.tag})
     else:
-        body["messaging_type"] = "RESPONSE"
-    d = request("POST", _graph(f"{ch.config['page_id']}/messages"),
-                params={"access_token": get_secrets(ch).get("page_access_token", "")}, json=body)
-    return d.get("message_id") or ""
+        base["messaging_type"] = "RESPONSE"
+    last_id = ""
+    for name, ctype, data in out.attachments:
+        kind = meta_attachment_type(ch.kind, ctype, len(data))
+        form = {"message": json.dumps({"attachment": {"type": kind, "payload": {"is_reusable": True}}})}
+        if ch.kind == "instagram":
+            form["platform"] = "instagram"
+        up = request("POST", _graph(f"{page}/message_attachments"), params={"access_token": token},
+                     data=form, files={"filedata": (_ascii_name(name), data, ctype)})
+        att_id = up.get("attachment_id")
+        if not att_id:
+            raise PlatformError("A Meta não devolveu o identificador do anexo.")
+        # Messenger: o tipo do anexo; Instagram: MEDIA_SHARE com o attachment_id (documentação oficial).
+        att_type = "MEDIA_SHARE" if ch.kind == "instagram" else kind
+        d = request("POST", _graph(f"{page}/messages"), params={"access_token": token},
+                    json={**base, "message": {"attachment": {"type": att_type, "payload": {"attachment_id": att_id}}}})
+        last_id = d.get("message_id") or last_id
+    if out.body:
+        body = {**base, "message": {"text": out.body[:1000 if ch.kind == "instagram" else 2000]}}
+        d = request("POST", _graph(f"{page}/messages"), params={"access_token": token}, json=body)
+        last_id = d.get("message_id") or last_id
+    return last_id
 
 
 def meta_test(ch: Channel) -> str:

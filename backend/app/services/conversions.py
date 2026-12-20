@@ -26,6 +26,7 @@ from ..models import (
 )
 from ..security import decrypt
 from .platform_http import PlatformError, request
+from .modules import tenant_has
 
 MAX_ATTEMPTS = 5
 
@@ -252,7 +253,7 @@ def send_pending(db: Session, tenant_id=None, limit: int = 50) -> dict:
         s = settings.get(ev.tenant_id) or db.scalar(select(ConversionSettings).where(
             ConversionSettings.tenant_id == ev.tenant_id))
         settings[ev.tenant_id] = s
-        if not s or s.mode != "live" or ev.is_demo:
+        if not s or s.mode != "live" or ev.is_demo or not tenant_has(db, ev.tenant_id, "conversoes"):
             counts["waiting"] += 1
             continue
         ev.attempts = (ev.attempts or 0) + 1

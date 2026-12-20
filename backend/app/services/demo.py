@@ -16,6 +16,10 @@ from sqlalchemy.orm import Session
 
 from ..audit import activity
 from ..models import (
+    NewsletterCampaign,
+    NewsletterConnection,
+    NewsletterExclusion,
+    NewsletterList,
     Channel,
     Conversation,
     Message,
@@ -371,6 +375,7 @@ def seed_demo(db: Session, password: str, seed: int = 42) -> dict:
     _seed_agenda_and_bi(db, tenants, users_by_tenant, seeded, now, random.Random(seed + 3))
     _seed_fase4(db, tenants, pipelines, seeded, now, random.Random(seed + 4))
     _seed_fase6(db, tenants, users_by_tenant, seeded, now, random.Random(seed + 6))
+    _seed_fase7(db, tenants, now, random.Random(seed + 7))
 
     # Um webhook de exemplo por empresa.
     for t in tenants:
@@ -381,6 +386,55 @@ def seed_demo(db: Session, password: str, seed: int = 42) -> dict:
                        default_tags=["website"], is_demo=True))
     db.flush()
     return {"tenants": len(tenants), "users": created_users, "leads": len(leads), "opportunities": len(candidates)}
+
+
+def _seed_fase7(db: Session, tenants, now: datetime, rng: random.Random) -> None:
+    """Planos, newsletters e Infinity Response de DEMONSTRAÇÃO (nunca comunicam com plataformas)."""
+    from .infinity import get_or_create
+    from .modules import apply_plan
+
+    # Exemplo de planos: a última empresa demo tem o plano Pro, a penúltima o Base; as restantes não têm restrições.
+    apply_plan(tenants[-1], "pro", None)
+    if len(tenants) > 2:
+        apply_plan(tenants[-2], "base", None)
+    subjects = ["Novidades de {m}", "Campanha especial de {m}", "Dicas do mês: {m}", "Última oportunidade em {m}"]
+    months = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro",
+              "novembro", "dezembro"]
+    for t in tenants:
+        conn = NewsletterConnection(tenant_id=t.id, provider="brevo", name="Brevo (DEMONSTRAÇÃO)", mode="test",
+                                    status="ok", last_sync_at=now, is_demo=True)
+        db.add(conn)
+        db.flush()
+        db.add_all([
+            NewsletterList(tenant_id=t.id, connection_id=conn.id, external_id="demo-1", name="Clientes (demo)",
+                           member_count=rng.randint(300, 900), is_demo=True, synced_at=now),
+            NewsletterList(tenant_id=t.id, connection_id=conn.id, external_id="demo-2", name="Leads com consentimento (demo)",
+                           member_count=rng.randint(800, 2500), is_demo=True, synced_at=now),
+        ])
+        for k in range(6):
+            sent_at = now - timedelta(days=30 * k + rng.randint(1, 10))
+            recipients = rng.randint(800, 3000)
+            delivered = int(recipients * rng.uniform(0.96, 0.995))
+            opens = int(delivered * rng.uniform(0.22, 0.45))
+            clicks = int(delivered * rng.uniform(0.02, 0.07))
+            conv = int(clicks * rng.uniform(0.02, 0.1))
+            m = months[(sent_at.astimezone(ZoneInfo("Europe/Lisbon")).month - 1)]
+            db.add(NewsletterCampaign(
+                tenant_id=t.id, connection_id=conn.id, external_id=f"demo-{k + 1}",
+                name=f"Newsletter {m} (demo)", subject=rng.choice(subjects).format(m=m), status="sent",
+                sent_at=sent_at, recipients=recipients, delivered=delivered, opens_unique=opens, clicks_unique=clicks,
+                unsubscribes=rng.randint(1, 12), bounces=recipients - delivered, complaints=rng.randint(0, 2),
+                open_rate=round(opens / delivered, 4), click_rate=round(clicks / delivered, 4), conversions=conv,
+                revenue=Decimal(conv * rng.randint(40, 250)), is_demo=True, synced_at=now))
+        db.add_all([
+            NewsletterExclusion(tenant_id=t.id, email="nao-enviar@cliente-demo.example",
+                                reason="Pedido do titular (demo)", source="manual", is_demo=True),
+            NewsletterExclusion(tenant_id=t.id, email="devolvido@cliente-demo.example",
+                                reason="Endereço inexistente (demo)", source="plataforma", is_demo=True),
+        ])
+        x = get_or_create(db, t.id)
+        x.is_demo = True
+    db.flush()
 
 
 DEMO_REPORT = {

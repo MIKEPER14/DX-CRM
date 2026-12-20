@@ -19,6 +19,7 @@ from ..models import (
     UserTenantAccess,
 )
 from ..security import hash_password, validate_password_strength
+from ..services.modules import PLAN_LABELS, apply_plan, catalog, effective
 from ..services.pipelines import create_pipeline
 from .opportunities import scope_opportunities
 
@@ -30,6 +31,7 @@ class TenantIn(BaseModel):
     name: str = Field(min_length=2, max_length=200)
     sector: str | None = None
     plan: str = "standard"
+    modules: list[str] | None = None
     logo_url: str | None = Field(default=None, max_length=500)
 
 
@@ -37,6 +39,7 @@ class TenantUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=2, max_length=200)
     sector: str | None = None
     plan: str | None = None
+    modules: list[str] | None = None
     logo_url: str | None = Field(default=None, max_length=500)
     archived: bool | None = None
 
@@ -65,13 +68,25 @@ def _slug(name: str) -> str:
 
 def tenant_out(t: Tenant, counts: dict | None = None) -> dict:
     return {"id": str(t.id), "name": t.name, "slug": t.slug, "sector": t.sector, "plan": t.plan,
-            "logo_url": t.logo_url, "is_demo": t.is_demo, "archived": t.archived,
+            "plan_label": PLAN_LABELS.get(t.plan, t.plan), "modules": effective(t),
+            "restricted": t.modules is not None, "logo_url": t.logo_url, "is_demo": t.is_demo, "archived": t.archived,
             "created_at": t.created_at.isoformat() if t.created_at else None, **(counts or {})}
+
+
+@router.get("/tenants/plans")
+def plans_catalog(ctx: Ctx = Depends(admin)):
+    """Catálogo de módulos e planos comerciais (Base, Pro, Premium, Personalizado)."""
+    return catalog()
 
 
 @router.get("/tenants")
 def list_tenants(ctx: Ctx = Depends(get_ctx)):
-    rows = ctx.db.scalars(select(Tenant).order_by(Tenant.name)).all()
+    q = select(Tenant).order_by(Tenant.name)
+    if ctx.role == Role.account_manager:
+        q = q.join(UserTenantAccess, UserTenantAccess.tenant_id == Tenant.id).where(UserTenantAccess.user_id == ctx.user.id)
+    elif ctx.role != Role.super_admin:
+        q = q.where(Tenant.id.in_(ctx.tenant_ids))
+    rows = ctx.db.scalars(q).all()
     out = []
     for t in rows:
         counts = {
@@ -89,7 +104,8 @@ def create_tenant(body: TenantIn, ctx: Ctx = Depends(super_admin)):
     base, i = slug, 2
     while ctx.db.scalar(select(Tenant.id).where(Tenant.slug == slug)):
         slug, i = f"{base}-{i}", i + 1
-    t = Tenant(name=body.name, slug=slug, sector=body.sector, plan=body.plan, logo_url=body.logo_url)
+    t = Tenant(name=body.name, slug=slug, sector=body.sector, plan="standard", logo_url=body.logo_url)
+    apply_plan(t, body.plan, body.modules)
     ctx.db.add(t)
     ctx.db.flush()
     create_pipeline(ctx.db, t.id, "Funil Comercial Geral", is_default=True)
@@ -99,12 +115,19 @@ def create_tenant(body: TenantIn, ctx: Ctx = Depends(super_admin)):
 
 @router.patch("/tenants/{tid}")
 def update_tenant(tid: uuid.UUID, body: TenantUpdate, ctx: Ctx = Depends(admin)):
+    if ctx.role != Role.super_admin and tid not in ctx.tenant_ids:
+        raise HTTPException(403, "Sem acesso a esta empresa.")
     t = ctx.db.get(Tenant, tid)
     if not t:
         raise HTTPException(404, "Empresa não encontrada.")
     data = body.model_dump(exclude_unset=True)
-    if ctx.role != Role.super_admin and ({"plan", "archived"} & set(data)):
-        raise HTTPException(403, "Apenas o Super Administrador pode alterar o plano ou arquivar empresas.")
+    if ctx.role != Role.super_admin and ({"plan", "modules", "archived"} & set(data)):
+        raise HTTPException(403, "Apenas o Super Administrador pode alterar o plano, os módulos ou arquivar empresas.")
+    if "plan" in data or "modules" in data:
+        before = {"plan": t.plan, "modules": effective(t)}
+        apply_plan(t, data.pop("plan", None), data.pop("modules", None))
+        audit(ctx.db, "tenant_plan_changed", user_id=ctx.user.id, tenant_id=t.id, entity="tenant", entity_id=t.id,
+              data={"before": before, "after": {"plan": t.plan, "modules": effective(t)}})
     for k, v in data.items():
         setattr(t, k, v)
     audit(ctx.db, "tenant_updated", user_id=ctx.user.id, tenant_id=t.id, entity="tenant", entity_id=t.id, data=data)

@@ -15,6 +15,9 @@ interface SessionCtx {
   isStaff: boolean;
   isAdmin: boolean;
   canWrite: boolean;
+  /** Módulos contratados da empresa ativa; null = sem restrições (vista global da equipa DX). */
+  modules: string[] | null;
+  hasModule: (key?: string) => boolean;
 }
 
 const Ctx = createContext<SessionCtx | null>(null);
@@ -87,11 +90,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<SessionCtx>(() => {
     const role = me?.role;
+    const tenant = me?.tenants.find((t) => t.id === tenantId) ?? null;
+    const modules = tenant?.modules ?? null;
     return {
       me,
       loading,
       tenantId,
-      tenant: me?.tenants.find((t) => t.id === tenantId) ?? null,
+      tenant,
+      modules,
+      hasModule: (key?: string) => !key || key === "crm" || modules === null || modules.includes(key),
       setTenantId,
       login,
       logout,

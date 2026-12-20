@@ -9,7 +9,7 @@ import { CalendarCard } from "@/components/integrations/CalendarCard";
 import { OAuthResult, useOAuthReturn } from "./Integrations";
 
 export default function SettingsPage() {
-  const { me, refresh, logout } = useSession();
+  const { me, refresh, logout, hasModule } = useSession();
   const { dark, toggle } = useTheme();
   const qc = useQueryClient();
   const [pw, setPw] = useState({ current: "", next: "", confirm: "" });
@@ -63,7 +63,7 @@ export default function SettingsPage() {
         </div>
         <p className="mt-3 text-xs text-muted">A autenticação de dois fatores (2FA) e a recuperação de palavra-passe por email estão planeadas para a Fase 10.</p>
       </Card>
-      {me?.role !== "viewer" && <CalendarCard />}
+      {me?.role !== "viewer" && hasModule("tarefas") && <CalendarCard />}
       {isSuper && (
         <Card className="p-5">
           <h2 className="font-semibold">Ambiente de demonstração</h2>

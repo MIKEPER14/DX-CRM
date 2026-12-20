@@ -14,6 +14,7 @@ from .. import ratelimit
 from ..audit import audit
 from ..config import get_settings
 from ..db import set_rls
+from ..services.modules import not_contracted, tenant_has
 from ..deps import Ctx, admin, get_db
 from ..models import Pipeline, Stage, User, Webhook, WebhookEvent
 from ..security import decrypt, encrypt, random_token
@@ -235,6 +236,8 @@ async def receive(
     supplied = x_dx_webhook_token or token or ""
     if not w or not w.is_active or not hmac.compare_digest(supplied.encode(), decrypt(w.secret_encrypted).encode()):
         raise HTTPException(401, "Webhook inválido ou token incorreto.")
+    if not tenant_has(db, w.tenant_id, "captacao"):
+        raise not_contracted("captacao")
     # A partir daqui, apenas a empresa dona do webhook.
     set_rls(db, tenant_ids=[w.tenant_id])
 

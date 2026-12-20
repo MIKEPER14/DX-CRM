@@ -5,6 +5,7 @@ from pydantic import BaseModel, EmailStr
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from ..services.modules import effective
 from .. import ratelimit
 from ..audit import audit
 from ..config import get_settings
@@ -36,7 +37,8 @@ class PasswordChangeIn(BaseModel):
 
 
 def _tenant_summary(t: Tenant) -> dict:
-    return {"id": str(t.id), "name": t.name, "slug": t.slug, "is_demo": t.is_demo, "logo_url": t.logo_url}
+    return {"id": str(t.id), "name": t.name, "slug": t.slug, "is_demo": t.is_demo, "logo_url": t.logo_url,
+            "plan": t.plan, "modules": effective(t)}
 
 
 def user_payload(db: Session, user: User) -> dict:

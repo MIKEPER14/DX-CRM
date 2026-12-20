@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.7.0] — 20/12/2026
+### Adicionado (Fase 7)
+- **Planos comerciais e módulos por cliente**: o Super Administrador escolhe Base, Pro, Premium ou Personalizado
+  (módulos à medida) em Clientes › Plano e módulos. O cliente só vê no menu o que contratou e o servidor recusa o
+  resto (403 `module_not_contracted`), incluindo API do Rafael, webhooks, formulários, tracking, mensagens da Meta e
+  tarefas automáticas. Nenhum dado é apagado ao retirar um módulo. Empresas existentes ficam «Sem restrições».
+- **Newsletters** (Marketing digital › Newsletters): ligações Brevo, Mailchimp e Klaviyo por chave de API cifrada;
+  estatísticas de campanhas (enviados, entregues, aberturas, cliques, descadastros, devoluções, conversões e receita
+  quando a plataforma as fornece) e listas; envio de contactos com consentimento para listas, em modo de teste por
+  omissão; lista de exclusões com importação e exportação. O CRM nunca cria nem envia campanhas.
+- **Infinity Response** (Administração › Infinity Response): API oficial HighLevel/LeadConnector com token de
+  integração privada (importar e enviar contactos), CSV/Excel com mapeamento de colunas e webhook autorizado;
+  estados das leads como etiquetas; sem duplicados nem ciclos de sincronização.
+- **Anexos no Messenger e Instagram** a partir da caixa de entrada.
+- Guia `docs/planos-newsletters-infinity.md`.
+
+### Corrigido
+- A lista de clientes e a edição de empresas mostravam/permitiam empresas fora do acesso do utilizador.
+
+### Notas
+- Migração `0008` (coluna `tenants.modules` e 7 tabelas novas com RLS). Sem novas variáveis de ambiente.
+- Após atualizar execute `docker compose up -d --build`.
+
 ## [0.6.0] — 20/12/2026
 ### Adicionado (Fase 6)
 - **Caixa de entrada omnicanal** em três painéis (lista e filtros · conversa e resposta · ficha com contacto,
