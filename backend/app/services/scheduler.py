@@ -170,6 +170,30 @@ def run_automation_queue() -> int:
     return process_pending() + resume_due()
 
 
+def run_lead_scoring() -> int:
+    from .lead_scoring import run_all
+
+    return run_all()
+
+
+def run_ai_insights() -> int:
+    from .insights import run_all
+
+    return run_all()
+
+
+def run_kpi_monitors() -> int:
+    from .kpi import run_all
+
+    return run_all()
+
+
+def run_knowledge_index() -> int:
+    from .knowledge import index_pending
+
+    return index_pending()
+
+
 def _queue_loop() -> None:
     """Fila de automações: eventos pendentes e execuções em espera (a cada poucos segundos)."""
     s = get_settings()
@@ -179,6 +203,10 @@ def _queue_loop() -> None:
             run_automation_queue()
         except Exception:  # noqa: BLE001
             log.exception("Falha ao processar a fila de automações")
+        try:
+            run_knowledge_index()
+        except Exception:  # noqa: BLE001
+            log.exception("Falha ao indexar a base de conhecimento")
         time.sleep(max(1, s.automation_poll_seconds))
 
 
@@ -193,6 +221,9 @@ def _loop() -> None:
         ("automation_scans", s.automation_scan_interval_minutes, run_automation_scans),
         ("reports", s.report_schedule_interval_minutes, run_report_schedules),
         ("newsletters", s.newsletter_sync_interval_minutes, run_newsletter_sync),
+        ("lead_scoring", s.lead_scoring_interval_minutes, run_lead_scoring),
+        ("kpi_monitors", s.kpi_monitor_interval_minutes, run_kpi_monitors),
+        ("ai_insights", s.ai_insights_interval_minutes, run_ai_insights),
     ]
     time.sleep(30)
     while True:

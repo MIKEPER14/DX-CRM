@@ -22,6 +22,7 @@ SCOPES: dict[str, str] = {
     "tasks:create": "Criar tarefas",
     "contacts:assign": "Encaminhar contactos para comerciais",
     "inbox:reply": "Ler e responder às conversas transferidas para o agente (caixa de entrada)",
+    "knowledge:read": "Pesquisar a base de conhecimento da empresa (módulo de IA)",
 }
 TOKEN_PREFIX = "dxa_"
 

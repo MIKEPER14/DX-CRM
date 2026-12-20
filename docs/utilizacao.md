@@ -226,6 +226,16 @@ consultar o histórico. Começam desativados e em modo de teste. **Follow-ups** 
 o menu «…» de cada coluna tem **Automações e alertas**. O sino no topo abre as notificações; **Relatórios
 agendados** gera relatórios PDF/Excel/CSV automaticamente. Detalhes em [automacoes.md](automacoes.md).
 
+## Inteligência Artificial local
+
+**Inteligência Artificial › Assistente de IA**: perguntas sobre os dados da empresa ativa (ex.: «Que oportunidades
+estão em risco?»). A resposta indica que consultas usou e mostra os dados. **Consultas diretas** funciona sem o
+modelo. **Base de Conhecimento**: documentos para o assistente e o Rafael. **Lead Scoring**, **Insights de IA** e
+**Agentes Virtuais**; em Business Intelligence, **Monitorização de KPI**. Na ficha do contacto (separador
+Inteligência Artificial): **Resumir contacto** e **Sugerir follow-up**; nas reuniões: **Resumir com IA**; no
+Google Business Profile: **Sugerir resposta com IA** (aprovar e, para administradores, publicar); no Search
+Console: **Recomendações SEO**. Nada é enviado ou publicado sem uma pessoa decidir. Detalhes em [ia.md](ia.md).
+
 ## Módulos futuros
 
 Os itens do menu marcados com o número da fase abrem a página "Módulo ainda não disponível" — não têm

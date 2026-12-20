@@ -4,6 +4,7 @@ from fastapi.responses import JSONResponse
 from .config import get_settings
 from .routers import (
     admin,
+    ai,
     agent_api,
     agenda,
     agents,
@@ -20,6 +21,9 @@ from .routers import (
     inbox,
     infinity,
     integrations,
+    knowledge,
+    kpi_monitors,
+    lead_scoring,
     leads,
     marketing,
     newsletters,
@@ -45,7 +49,7 @@ app = FastAPI(
     "usa o token do webhook. A API de agentes (`/api/v1/agent/...`) usa `Authorization: Bearer dxa_...`. "
     "Os endpoints `/api/v1/public/...` servem o script de tracking, os formulários alojados, o chat do website "
     "e o webhook da Meta (assinatura X-Hub-Signature-256).",
-    version="0.8.0",
+    version="0.9.0",
     docs_url="/docs",
     openapi_url="/openapi.json",
 )
@@ -101,6 +105,10 @@ for r in (
     channels.router,
     workflows.router,
     notifications.router,
+    ai.router,
+    knowledge.router,
+    lead_scoring.router,
+    kpi_monitors.router,
     admin.router,
     system.router,
 ):

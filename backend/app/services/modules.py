@@ -39,6 +39,8 @@ MODULES: list[dict] = [
      "description": "Relatórios PDF/Excel, comparação de períodos, objetivos e rentabilidade."},
     {"key": "automacoes", "name": "Automações e workflows",
      "description": "Construtor visual de workflows, follow-ups, automações por coluna do Kanban e alertas."},
+    {"key": "ia", "name": "Inteligência Artificial local",
+     "description": "Assistente de dados, base de conhecimento, insights, Lead Scoring, resumos e sugestões (Ollama)."},
     {"key": "agentes", "name": "Agentes de IA (Rafael)", "description": "API dos agentes virtuais e respetiva gestão."},
     {"key": "infinity", "name": "Integração Infinity Response",
      "description": "Sincronização de contactos com a Infinity Response (API, CSV ou webhook)."},
@@ -72,6 +74,8 @@ PATH_RULES: list[tuple[re.Pattern, str]] = [(re.compile(p), m) for p, m in [
     (r"^/(reports|bi|goals)(/|$)", "relatorios"),
     (r"^/infinity", "infinity"),
     (r"^/(workflows|automations)(/|$)", "automacoes"),
+    (r"^/(ai|knowledge|lead-scoring)(/|$)", "ia"),
+    (r"^/kpi-monitors", "relatorios"),
 ]]
 
 

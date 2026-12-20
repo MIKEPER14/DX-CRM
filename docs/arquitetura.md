@@ -7,8 +7,8 @@ Navegador ──► frontend (nginx :3000, só 127.0.0.1) ──/api──► ba
                                                               │
                                      ┌────────────────────────┼─────────────────────┐
                                      ▼                        ▼                     ▼
-                              PostgreSQL 16 (RLS)        Redis 7            Qdrant + Ollama
-                              rede interna               rede interna       perfil "ai" (Fase 9)
+                              PostgreSQL 16 (RLS)        Redis 7            Qdrant (+ Ollama em Docker,
+                              rede interna               rede interna       perfil "ai", ou no Windows)
 Formulários / Rafael / n8n ──► POST /api/v1/hooks/{id}  (token por webhook)
 ```
 
@@ -74,6 +74,10 @@ Formulários / Rafael / n8n ──► POST /api/v1/hooks/{id}  (token por webhoo
   **NewsletterPush** (registo de cada envio), **ExternalCrmConnection** (Infinity Response: token cifrado, chave e
   segredo do webhook), **ExternalContactLink** (contacto ↔ ID externo, impressão digital da última troca).
   Migração `0008`, todas com RLS.
+- **AiSettings** (IA ativa, fornecedor externo autorizado, regras de lead scoring), **AiConversation** /
+  **AiMessage** (conversas privadas e consultas usadas), **AiSuggestion** (rascunhos para aprovação humana),
+  **AiInsight**, **KnowledgeSource** / **KnowledgeChunk** (vetores no Qdrant), **KpiMonitor**;
+  `Opportunity.score_details`. Migração `0010`, todas com RLS.
 
 ## Isolamento multiempresa
 
@@ -99,7 +103,9 @@ Formulários / Rafael / n8n ──► POST /api/v1/hooks/{id}  (token por webhoo
   módulos fora do plano da empresa ativa; os endpoints públicos, a API dos agentes e as tarefas automáticas fazem a
   mesma verificação. O frontend apenas esconde o que o servidor já bloqueia.
 - Contentores sem root; PostgreSQL, Redis, Qdrant e Ollama sem portas publicadas.
-- A IA (Fase 9) nunca executará SQL gerado pelo modelo; só ferramentas predefinidas e com permissões.
+- A IA (Fase 9) nunca executa SQL gerado pelo modelo: só 12 consultas predefinidas, validadas e com o RLS e as
+  permissões do utilizador; a pesquisa semântica filtra por empresa no Qdrant e relê os excertos com RLS; nada
+  gerado é enviado ou publicado sem aprovação humana (ver [ia.md](ia.md)).
 - **Endpoints públicos** (`/api/v1/public/…`: tracking e formulários): identificam a chave pública com o RLS em
   modo de sistema e, logo a seguir, limitam o RLS à empresa dona; limite de pedidos por IP e por chave; tamanho
   máximo do pedido; domínios autorizados (Origin/Referer e `frame-ancestors`); CSP com nonce nas páginas dos

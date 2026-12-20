@@ -33,6 +33,7 @@ const ENDPOINTS: { method: string; path: string; scope: string; desc: string }[]
   { method: "POST", path: "/opportunities/{id}/move", scope: "opportunities:move", desc: "{ stage_id | stage_name, reason? } — só fases abertas; bloqueado se a conversa foi assumida." },
   { method: "POST", path: "/meeting-requests", scope: "meetings:request", desc: "{ opportunity_id, preferred_times[], notes? } — cria uma tarefa para o comercial confirmar; não marca a reunião." },
   { method: "POST", path: "/tasks", scope: "tasks:create", desc: "{ title, description?, due_at?, priority?, opportunity_id | contact_id }" },
+  { method: "GET", path: "/knowledge/search?q=&limit=", scope: "knowledge:read", desc: "Pesquisa semântica na Base de Conhecimento da empresa da chave (módulo IA). Devolve excertos com título e relevância." },
   { method: "POST", path: "/opportunities/{id}/assign", scope: "contacts:assign", desc: "{ owner_id?, reason? } — sem owner_id usa a distribuição rotativa da chave; bloqueado se a conversa foi assumida." },
 ];
 

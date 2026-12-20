@@ -111,6 +111,8 @@ def from_activity(db: Session, type_: str, *, tenant_id, contact_id, opportunity
         events.append(("meeting.scheduled", data))
     elif type_ == "proposal_sent":
         events.append(("proposal.sent", data))
+    elif type_ == "score_changed":
+        events.append(("lead_score.changed", {"from": data.get("from"), "to": data.get("to"), "by": "regras"}))
     elif type_ == "agent_scored":
         events.append(("lead_score.changed", {"from": data.get("from"), "to": data.get("to"), "by": "agente"}))
     elif type_ in ("updated", "agent_qualified") and opportunity_id:

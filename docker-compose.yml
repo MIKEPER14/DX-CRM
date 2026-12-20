@@ -75,12 +75,29 @@ services:
       AUTOMATION_SCAN_INTERVAL_MINUTES: ${AUTOMATION_SCAN_INTERVAL_MINUTES:-10}
       REPORT_SCHEDULE_INTERVAL_MINUTES: ${REPORT_SCHEDULE_INTERVAL_MINUTES:-5}
       NEWSLETTER_SYNC_INTERVAL_MINUTES: ${NEWSLETTER_SYNC_INTERVAL_MINUTES:-720}
+      # Inteligência Artificial local (Fase 9). Ollama nativo no Windows: OLLAMA_URL=http://host.docker.internal:11434
+      AI_PROVIDER: ${AI_PROVIDER:-ollama}
+      OLLAMA_URL: ${OLLAMA_URL:-http://ollama:11434}
+      AI_CHAT_MODEL: ${AI_CHAT_MODEL:-qwen3:14b}
+      AI_EMBED_MODEL: ${AI_EMBED_MODEL:-bge-m3}
+      AI_EXTERNAL_BASE_URL: ${AI_EXTERNAL_BASE_URL:-}
+      AI_EXTERNAL_API_KEY: ${AI_EXTERNAL_API_KEY:-}
+      AI_TIMEOUT_SECONDS: ${AI_TIMEOUT_SECONDS:-180}
+      AI_THINK: ${AI_THINK:-}
+      AI_MAX_TOOL_ROUNDS: ${AI_MAX_TOOL_ROUNDS:-4}
+      QDRANT_URL: ${QDRANT_URL:-http://qdrant:6333}
+      QDRANT_COLLECTION: ${QDRANT_COLLECTION:-dx_knowledge}
+      AI_INSIGHTS_INTERVAL_MINUTES: ${AI_INSIGHTS_INTERVAL_MINUTES:-1440}
+      LEAD_SCORING_INTERVAL_MINUTES: ${LEAD_SCORING_INTERVAL_MINUTES:-60}
+      KPI_MONITOR_INTERVAL_MINUTES: ${KPI_MONITOR_INTERVAL_MINUTES:-60}
       # As tarefas periódicas e a fila de automações correm no serviço «worker».
       SCHEDULER_ENABLED: "false"
     volumes:
       - uploads:/data/uploads
     ports:
       - "127.0.0.1:8000:8000"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"  # permite usar o Ollama instalado no próprio Windows
     networks: [internal]
 
   # Worker assíncrono (Fase 8): fila persistente de automações, relatórios agendados, sincronizações e alertas.
@@ -99,6 +116,8 @@ services:
       SCHEDULER_ENABLED: "true"
     volumes:
       - uploads:/data/uploads
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     networks: [internal]
 
   frontend:
@@ -109,26 +128,24 @@ services:
       - "127.0.0.1:3000:80"
     networks: [internal]
 
-  # ---- Inteligência Artificial local (Fase 9) — ativar com: docker compose --profile ai up -d
+  # ---- Inteligência Artificial local (Fase 9). Ver docs/ia.md.
+  # Base vetorial da Base de Conhecimento (sem portas publicadas).
   qdrant:
     image: qdrant/qdrant:v1.15.4
-    profiles: ["ai"]
     restart: unless-stopped
     volumes:
       - qdrantdata:/qdrant/storage
     networks: [internal]
 
+  # Ollama em Docker (opcional): docker compose --profile ai up -d
+  # Com GPU NVIDIA: docker compose -f docker-compose.yml -f docker-compose.gpu.yml --profile ai up -d
+  # Alternativa recomendada no Windows: Ollama nativo + OLLAMA_URL=http://host.docker.internal:11434
   ollama:
     image: ollama/ollama:latest
     profiles: ["ai"]
     restart: unless-stopped
     volumes:
       - ollamadata:/root/.ollama
-    # Para usar a GPU NVIDIA (RTX 5070 Ti) no Docker Desktop/WSL2, descomente:
-    # deploy:
-    #   resources:
-    #     reservations:
-    #       devices: [{ driver: nvidia, count: all, capabilities: [gpu] }]
     networks: [internal]
 
 volumes:

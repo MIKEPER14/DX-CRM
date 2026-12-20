@@ -252,7 +252,8 @@ def test_sem_credenciais_fica_pendente(tenant_a, fake):
     # Páginas de marketing sem ligação: nada inventado
     m = c.get("/api/v1/marketing/ga4").json()
     assert m["connected"] is False and m["total"]["sessions"] == 0
-    assert fake.calls == []
+    # só o servidor local de IA (Ollama) é consultado para o estado; nenhuma plataforma externa
+    assert [x for x in fake.calls if x.url.host != "ollama"] == []
 
 
 # ---------------------------------------------------------------- Google: OAuth, descoberta e sincronização

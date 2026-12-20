@@ -8,6 +8,7 @@ import { fromLisbonInput, toLisbonInput } from "@/lib/datetime";
 import { useTenantUsers } from "@/lib/hooks";
 import type { Contact, Meeting, MeetingStatus, Opportunity, Priority, Recurrence, Task, TaskType } from "@/lib/types";
 import { useSession } from "@/state/session";
+import { MeetingAi } from "@/components/ai/MeetingAi";
 
 export const TASK_TYPE_LABELS: Record<TaskType, string> = { tarefa: "Tarefa", chamada: "Chamada", email: "Email", lembrete: "Lembrete" };
 export const PRIORITY_LABELS: Record<Priority, string> = { baixa: "Baixa", media: "Média", alta: "Alta" };
@@ -227,7 +228,7 @@ export function TaskDialog({ open, onOpenChange, task, link, defaultDue }: { ope
 
 export function MeetingDialog({ open, onOpenChange, meeting, link, defaultStart }: { open: boolean; onOpenChange: (o: boolean) => void; meeting?: Meeting | null; link?: LinkTarget | null; defaultStart?: string }) {
   const qc = useQueryClient();
-  const { canWrite, isAdmin, me } = useSession();
+  const { canWrite, isAdmin, me, hasModule } = useSession();
   const editing = !!meeting;
   const init = useMemo(() => {
     const start = meeting ? toLisbonInput(meeting.starts_at) : defaultStart ?? "";
@@ -337,6 +338,9 @@ export function MeetingDialog({ open, onOpenChange, meeting, link, defaultStart 
         </Field>
         <Field label="Descrição / agenda" className="sm:col-span-2"><Textarea rows={3} value={f.description} disabled={ro} onChange={(e) => setF({ ...f, description: e.target.value })} /></Field>
         {editing && <Field label="Resumo / resultado da reunião" className="sm:col-span-2"><Textarea rows={3} value={f.outcome} disabled={ro} onChange={(e) => setF({ ...f, outcome: e.target.value })} /></Field>}
+        {editing && hasModule("ia") && (
+          <MeetingAi meetingId={meeting!.id} hasNotes={`${meeting!.description ?? ""}${meeting!.outcome ?? ""}`.trim().length >= 20} />
+        )}
       </div>
     </Dialog>
   );

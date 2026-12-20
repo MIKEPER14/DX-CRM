@@ -15,6 +15,7 @@ import { MEETING_STATUS_LABELS } from "@/components/agenda/AgendaDialogs";
 import type { MeetingStatus, Touch } from "@/lib/types";
 import { DocumentsPanel } from "@/components/documents/DocumentsPanel";
 import { ContactProposals } from "@/components/proposals/ContactProposals";
+import { ContactAi } from "@/components/ai/ContactAi";
 
 interface Ficha {
   contact: Contact;
@@ -543,6 +544,7 @@ export function ContactDrawer({ contactId, onClose }: { contactId: string | null
                 ))}
               </div>
             )}
+            {tab === "ia" && hasModule("ia") && <div className="mb-4"><ContactAi contactId={c.id} /></div>}
             {tab === "ia" && hasModule("agentes") && <AgentControl contactId={c.id} />}
             {tab === "ia" && (
               qualification ? (

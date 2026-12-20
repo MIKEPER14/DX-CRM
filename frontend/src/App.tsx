@@ -41,6 +41,12 @@ const ReportsPage = lazy(() => import("@/pages/bi/Reports"));
 const GoalsPage = lazy(() => import("@/pages/bi/Goals"));
 const ComparePage = lazy(() => import("@/pages/bi/Compare"));
 const ProfitabilityPage = lazy(() => import("@/pages/bi/Profitability"));
+const AssistantPage = lazy(() => import("@/pages/ai/Assistant"));
+const KnowledgePage = lazy(() => import("@/pages/ai/Knowledge"));
+const LeadScoringPage = lazy(() => import("@/pages/ai/LeadScoring"));
+const InsightsPage = lazy(() => import("@/pages/ai/Insights"));
+const KpiMonitorsPage = lazy(() => import("@/pages/ai/KpiMonitors"));
+const AgentsPage = lazy(() => import("@/pages/ai/Agents"));
 const mk = (name: keyof typeof import("@/pages/Marketing")) => lazy(() => import("@/pages/Marketing").then((m) => ({ default: m[name] })));
 const MarketingOverviewPage = mk("MarketingOverviewPage");
 const AnalyticsPage = mk("AnalyticsPage");
@@ -97,6 +103,12 @@ export default function App() {
         <Route path="/tracking" element={<ModuleGate module="captacao"><TrackingPage /></ModuleGate>} />
         <Route path="/conversoes" element={<ModuleGate module="conversoes"><ConversionsPage /></ModuleGate>} />
         <Route path="/rafael" element={<ModuleGate module="agentes"><RafaelPage /></ModuleGate>} />
+        <Route path="/agentes" element={<ModuleGate module="agentes"><AgentsPage /></ModuleGate>} />
+        <Route path="/ia/assistente" element={<ModuleGate module="ia"><AssistantPage /></ModuleGate>} />
+        <Route path="/base-conhecimento" element={<ModuleGate module="ia"><KnowledgePage /></ModuleGate>} />
+        <Route path="/lead-scoring" element={<ModuleGate module="ia"><LeadScoringPage /></ModuleGate>} />
+        <Route path="/insights" element={<ModuleGate module="ia"><InsightsPage /></ModuleGate>} />
+        <Route path="/kpi" element={<ModuleGate module="relatorios"><KpiMonitorsPage /></ModuleGate>} />
         <Route path="/integracoes" element={<IntegrationsPage />} />
         <Route path="/marketing" element={<ModuleGate module="marketing"><MarketingOverviewPage /></ModuleGate>} />
         <Route path="/marketing/google-analytics" element={<ModuleGate module="marketing"><AnalyticsPage /></ModuleGate>} />

@@ -287,6 +287,9 @@ class Opportunity(Base):
     attribution: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
     custom: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
     ai_qualification: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
+    # Lead Scoring (Fase 9): pontos por critério, pontuação do agente e data do último cálculo.
+    score_details: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
+    score_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     version: Mapped[int] = mapped_column(Integer, default=1)
     is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = _created()
@@ -1490,7 +1493,175 @@ class ReportDelivery(Base):
     created_at: Mapped[datetime] = _created()
 
 
+
+# ---------------------------------------------------------------- Fase 9: Inteligência Artificial local
+
+
+class AiSettings(Base):
+    """Configuração de IA de uma empresa: ativação, fornecedor externo autorizado e regras do Lead Scoring."""
+
+    __tablename__ = "ai_settings"
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE"), primary_key=True
+    )
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    allow_external: Mapped[bool] = mapped_column(Boolean, default=False)
+    scoring: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
+    updated_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class AiConversation(Base):
+    """Conversa de um utilizador com o assistente de dados (privada desse utilizador)."""
+
+    __tablename__ = "ai_conversations"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(200), default="Nova conversa")
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = _created()
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class AiMessage(Base):
+    """Mensagem de uma conversa: pergunta, resposta ou chamada de ferramenta (com os dados devolvidos)."""
+
+    __tablename__ = "ai_messages"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    conversation_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("ai_conversations.id", ondelete="CASCADE"), index=True
+    )
+    role: Mapped[str] = mapped_column(String(12))  # user | assistant | tool
+    content: Mapped[str] = mapped_column(Text, default="")
+    tool_name: Mapped[str | None] = mapped_column(String(60))
+    tool_args: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
+    data: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
+    model: Mapped[str | None] = mapped_column(String(120))
+    duration_ms: Mapped[int | None] = mapped_column(Integer)
+    error: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)
+
+
+class AiSuggestion(Base):
+    """Texto gerado pela IA que só produz efeito depois de aprovado por uma pessoa."""
+
+    __tablename__ = "ai_suggestions"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    kind: Mapped[str] = mapped_column(String(30), index=True)  # contact_summary | meeting_summary | followup | review_reply | seo
+    contact_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("contacts.id", ondelete="CASCADE"), index=True
+    )
+    opportunity_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("opportunities.id", ondelete="CASCADE")
+    )
+    meeting_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("meetings.id", ondelete="CASCADE"), index=True
+    )
+    review_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("business_reviews.id", ondelete="CASCADE"), index=True
+    )
+    content: Mapped[str] = mapped_column(Text, default="")
+    data: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
+    status: Mapped[str] = mapped_column(String(12), default="draft")  # draft | approved | published | rejected | applied
+    model: Mapped[str | None] = mapped_column(String(120))
+    error: Mapped[str | None] = mapped_column(Text)
+    created_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
+    decided_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = _created()
+
+
+class AiInsight(Base):
+    """Insight calculado a partir dos dados (regras) e, quando a IA está disponível, um resumo redigido por ela."""
+
+    __tablename__ = "ai_insights"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    kind: Mapped[str] = mapped_column(String(40))
+    severity: Mapped[str] = mapped_column(String(10), default="info")  # info | positive | warning | critical
+    title: Mapped[str] = mapped_column(String(300))
+    body: Mapped[str] = mapped_column(Text, default="")
+    data: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
+    source: Mapped[str] = mapped_column(String(10), default="regras")  # regras | ia
+    link: Mapped[str | None] = mapped_column(String(300))
+    status: Mapped[str] = mapped_column(String(10), default="new")  # new | read | dismissed
+    dedupe_key: Mapped[str] = mapped_column(String(200))
+    model: Mapped[str | None] = mapped_column(String(120))
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)
+
+    __table_args__ = (UniqueConstraint("tenant_id", "dedupe_key", name="uq_ai_insight_dedupe"),)
+
+
+class KnowledgeSource(Base):
+    """Documento ou texto da base de conhecimento de uma empresa (RAG)."""
+
+    __tablename__ = "knowledge_sources"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    title: Mapped[str] = mapped_column(String(200))
+    kind: Mapped[str] = mapped_column(String(10), default="text")  # text | file
+    filename: Mapped[str | None] = mapped_column(String(200))
+    storage_key: Mapped[str | None] = mapped_column(String(300))
+    text: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(String(10), default="pending")  # pending | indexing | indexed | error
+    error: Mapped[str | None] = mapped_column(Text)
+    chunk_count: Mapped[int] = mapped_column(Integer, default=0)
+    embed_model: Mapped[str | None] = mapped_column(String(120))
+    created_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = _created()
+    indexed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class KnowledgeChunk(Base):
+    """Excerto indexado. O vetor fica no Qdrant com o mesmo id e o `tenant_id` no payload."""
+
+    __tablename__ = "knowledge_chunks"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    source_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("knowledge_sources.id", ondelete="CASCADE"), index=True
+    )
+    idx: Mapped[int] = mapped_column(Integer, default=0)
+    text: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = _created()
+
+
+class KpiMonitor(Base):
+    """Monitorização de um indicador com limite: avisa quando o valor passa o limite definido."""
+
+    __tablename__ = "kpi_monitors"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    name: Mapped[str] = mapped_column(String(160))
+    metric: Mapped[str] = mapped_column(String(40))
+    period: Mapped[str] = mapped_column(String(20), default="30d")  # 7d | 30d | mes_atual
+    comparator: Mapped[str] = mapped_column(String(4), default="lt")  # lt | gt
+    threshold: Mapped[float] = mapped_column(Float, default=0)
+    notify: Mapped[bool] = mapped_column(Boolean, default=True)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    last_value: Mapped[float | None] = mapped_column(Float)
+    last_status: Mapped[str | None] = mapped_column(String(10))  # ok | alert | no_data
+    last_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_alert_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = _created()
+
 RLS_TABLES = [
+    "ai_settings",
+    "ai_conversations",
+    "ai_messages",
+    "ai_suggestions",
+    "ai_insights",
+    "knowledge_sources",
+    "knowledge_chunks",
+    "kpi_monitors",
     "workflows",
     "workflow_events",
     "workflow_runs",
