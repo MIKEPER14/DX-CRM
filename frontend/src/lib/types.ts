@@ -707,3 +707,130 @@ export interface MarketingOverview {
   business_profile: { connected: boolean; totals: Record<string, number>; reviews_summary: GbpReport["reviews_summary"] };
   leads_by_source: { source: string; count: number }[];
 }
+
+// ---------- Fase 6: caixa de entrada omnicanal ----------
+export type ChannelKind = "whatsapp" | "messenger" | "instagram" | "email" | "webchat";
+export interface ChannelBrief {
+  id: string;
+  kind: ChannelKind;
+  kind_label: string;
+  name: string;
+  mode: "test" | "live";
+  enabled: boolean;
+  is_demo: boolean;
+}
+export interface ConversationRow {
+  id: string;
+  tenant_id: string;
+  channel: ChannelBrief | null;
+  contact_id: string | null;
+  contact_name: string | null;
+  opportunity_id: string | null;
+  display_name: string;
+  subject: string | null;
+  status: "open" | "pending" | "closed";
+  assigned_user_id: string | null;
+  assigned_user_name: string | null;
+  handled_by: "human" | "agent";
+  agent: string | null;
+  unread_count: number;
+  opted_out: boolean;
+  last_message_at: string | null;
+  last_inbound_at: string | null;
+  last_preview: string | null;
+  is_demo: boolean;
+  created_at: string;
+}
+export interface InboxAttachment {
+  document_id?: string;
+  filename: string;
+  content_type?: string | null;
+  size?: number;
+  note?: string;
+  unsupported?: boolean;
+}
+export interface InboxMessage {
+  id: string;
+  conversation_id: string;
+  direction: "in" | "out" | "note";
+  sender: "contact" | "user" | "agent" | "system";
+  user_name: string | null;
+  body: string | null;
+  template: { name: string; language: string; params: string[] } | null;
+  attachments: InboxAttachment[];
+  status: string;
+  error: string | null;
+  is_demo: boolean;
+  created_at: string;
+}
+export interface InboxTemplate {
+  name: string;
+  language: string;
+  category: string | null;
+  status: string | null;
+  params: number;
+  text: string | null;
+}
+export interface ConversationDetail extends ConversationRow {
+  messages: InboxMessage[];
+  contact: { id: string; full_name: string; email: string | null; phone: string | null; whatsapp: string | null; company_name: string | null; tags: string[]; consent_marketing: boolean | null; first_source: string | null; is_demo: boolean } | null;
+  opportunity: { id: string; title: string; value: number; status: string; stage: string | null; stage_color: string | null; pipeline_id: string; owner_name: string | null; tags: string[]; lead_score: number | null; source: string | null } | null;
+  other_conversations: ConversationRow[];
+  window: { free_text: boolean; template_only: boolean; tag: string | null; reason: string | null; free_until: string | null };
+  mode_note: string | null;
+  templates: InboxTemplate[];
+  attachments_supported: boolean;
+  agent_paused: boolean;
+}
+export interface InboxCounts {
+  by_kind: Record<string, { open: number; unread: number }>;
+  unread: number;
+  mine: number;
+  unassigned: number;
+}
+export interface QuickReply {
+  id: string;
+  shortcut: string;
+  title: string;
+  body: string;
+}
+export interface ChannelField {
+  key: string;
+  label: string;
+  type?: "number" | "textarea" | "list" | "bool";
+  required?: boolean;
+  secret?: boolean;
+  help?: string;
+}
+export interface ChannelAdmin {
+  id: string;
+  tenant_id: string;
+  kind: ChannelKind;
+  kind_label: string;
+  name: string;
+  external_id: string;
+  config: Record<string, unknown>;
+  secrets_set: Record<string, boolean>;
+  mode: "test" | "live";
+  enabled: boolean;
+  status: string;
+  last_error: string | null;
+  last_poll_at: string | null;
+  is_demo: boolean;
+  missing: string[];
+  live_available: boolean;
+  conversations: number;
+  create_leads: boolean;
+  snippet: string | null;
+  templates: number | null;
+  created_at: string;
+}
+export interface ChannelKinds {
+  kinds: { kind: ChannelKind; label: string; fields: ChannelField[] }[];
+  webhook: { callback_url: string; verify_token_set: boolean; app_secret_set: boolean; fields: Record<string, string[]>; public_note: string };
+}
+export interface HistoryMessage extends InboxMessage {
+  channel: ChannelBrief;
+  display_name: string | null;
+  contact_id: string | null;
+}

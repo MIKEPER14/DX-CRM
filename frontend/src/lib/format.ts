@@ -61,6 +61,8 @@ export const SOURCE_LABELS: Record<string, string> = {
 export const CHANNEL_LABELS: Record<string, string> = {
   website: "Formulário website",
   whatsapp: "WhatsApp",
+  messenger: "Facebook Messenger",
+  instagram: "Instagram Direct",
   chat: "Chat / Agente",
   telefone: "Telefone",
   email: "Email",

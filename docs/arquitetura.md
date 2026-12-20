@@ -28,7 +28,10 @@ Formulários / Rafael / n8n ──► POST /api/v1/hooks/{id}  (token por webhoo
 | `services/oauth.py` | OAuth 2.0 Google/Meta/Microsoft: URL com `state` + PKCE, troca e renovação de tokens, revogação |
 | `services/connectors.py` | descoberta de recursos e sincronização (GA4, Google Ads, Meta Ads, Search Console, Business Profile, seguidores) |
 | `services/calendar_sync.py` | reuniões CRM → Google Calendar / Outlook (sem convidados) |
-| `services/scheduler.py` | ciclo em segundo plano (sincronização, calendários, envio de conversões) com bloqueio no Redis |
+| `services/scheduler.py` | ciclo em segundo plano (sincronização, calendários, envio de conversões, leitura de email) com bloqueio no Redis |
+| `services/channel_providers.py` | fornecedores dos canais (WhatsApp Cloud API, Messenger/Instagram, SMTP/IMAP): enviar, testar, modelos |
+| `services/inbox.py` | conversas e mensagens: receção idempotente, criação de lead, regras de envio (24 h, `HUMAN_AGENT`, modelos, exclusões, modo de teste) |
+| `routers/inbox.py`, `routers/channels.py`, `routers/public_messaging.py` | caixa de entrada, configuração dos canais, webhook da Meta e chat do website |
 | `cli.py` | `bootstrap` (role da app, migrações, permissões, Super Admin), `seed-demo`, `remove-demo` |
 
 ## Modelo de dados
@@ -58,6 +61,11 @@ Formulários / Rafael / n8n ──► POST /api/v1/hooks/{id}  (token por webhoo
   **BusinessMetricDaily**, **BusinessReview**, **SocialDaily**; `MarketingMetric` ganha `account_id`,
   `campaign_id` e `asset_id` (único por empresa + dia + plataforma + conta + campanha); `Meeting.external_refs`;
   envio das conversões (`attempts`, `sent_at`, `response`). Migração `0006`, todas com RLS.
+- **Channel** (canal por empresa; `kind` + `external_id` únicos em todo o CRM para encaminhar os webhooks;
+  segredos cifrados; `mode` test/live), **Conversation** (fio por canal e remetente, ligado ao contacto e à
+  oportunidade; responsável, `handled_by` humano/agente, por ler, exclusão), **Message** (`in`/`out`/`note`,
+  estado de entrega, anexos guardados como Documentos), **QuickReply**, **MessageTemplate** (modelos do WhatsApp).
+  `Opportunity.unread_messages` é a soma das conversas. Migração `0007`, todas com RLS.
 
 ## Isolamento multiempresa
 

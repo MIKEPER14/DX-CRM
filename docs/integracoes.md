@@ -93,6 +93,10 @@ vez; guarde-o numa variável de ambiente do Rafael. Pode ser rodado ou desativad
 | `POST /meeting-requests` | `meetings:request` | `{opportunity_id, preferred_times[], notes?}` — cria tarefa de alta prioridade para o comercial confirmar; não marca a reunião |
 | `POST /tasks` | `tasks:create` | `{title, description?, type?, priority?, due_at?, opportunity_id` ou `contact_id}` |
 | `POST /opportunities/{id}/assign` | `contacts:assign` | `{owner_id?, reason?}` — sem `owner_id` usa a rotação da chave |
+| `GET /inbox/conversations` | `inbox:reply` | conversas transferidas para o agente (por omissão só as que têm mensagens por ler) |
+| `GET /inbox/conversations/{id}/messages` | `inbox:reply` | últimas 50 mensagens e se ainda pode responder (`can_reply`) |
+| `POST /inbox/conversations/{id}/messages` | `inbox:reply` | `{body}` — mesmas regras que as respostas humanas (24 h, exclusões, modo de teste) |
+| `POST /inbox/conversations/{id}/handoff` | `inbox:reply` | `{reason?}` — devolve a conversa a um comercial |
 
 **Conversa assumida por um comercial**: as respostas incluem `agent_paused: true`. O Rafael deve deixar de
 responder automaticamente a esse contacto; `move` e `assign` são recusados com `409` até o comercial carregar em
@@ -179,9 +183,26 @@ Os recursos descobertos ficam desativados até o administrador marcar os que per
 conta retira a autorização na plataforma e apaga os dados sincronizados dessa ligação (as métricas de campanhas
 ficam no histórico). Os dados das plataformas são reais (`is_demo = false`); o custo por lead usa as leads do CRM.
 
+## Caixa de entrada omnicanal (Fase 6)
+
+Configuração em **Comunicações › Canais** (guia: [canais-comunicacao.md](canais-comunicacao.md)).
+
+| Canal | Receção | Envio (só em modo de produção) |
+|---|---|---|
+| WhatsApp Business Cloud API | Webhook da Meta (`messages`, estados de entrega), imagens e documentos descarregados para Documentos | `POST /{phone-number-id}/messages`: texto nas 24 h, modelos aprovados depois, imagens/documentos |
+| Facebook Messenger | Webhook da Meta (`object=page`), ecos ignorados | `POST /{page-id}/messages` (`RESPONSE`; `HUMAN_AGENT` entre 24 h e 7 dias, só pessoas) |
+| Instagram Direct | Webhook da Meta (`object=instagram`) | `POST /{page-id}/messages` com o IGSID |
+| Email | IMAP só leitura (`BODY.PEEK`), a cada `EMAIL_POLL_INTERVAL_MINUTES` | SMTP, como resposta ao último email |
+| Chat do website | Widget `/api/v1/public/chat.js` (domínios autorizados, rate limiting) | Resposta aparece no widget |
+
+O webhook `POST /api/v1/public/meta/webhook` exige a assinatura `X-Hub-Signature-256` (HMAC-SHA256 com
+`META_APP_SECRET`). A verificação (`GET`) usa `META_WEBHOOK_VERIFY_TOKEN`. Todos os canais começam em modo de teste;
+canais e conversas de demonstração nunca enviam.
+
 ## Integrações pendentes
 
 Google Ads, Meta Ads, GA4, Search Console, Google Business Profile, Google Calendar e Outlook mostram
 **Pendente** enquanto faltarem as credenciais da aplicação no `.env`, **Disponível** quando estão configuradas e
-**Ligada** quando a empresa tem um recurso ativo. WhatsApp, Email, Brevo/Mailchimp, Infinity e outras ficam para as
-fases indicadas no [PLAN.md](../PLAN.md). Nenhuma envia mensagens nem altera campanhas.
+**Ligada** quando a empresa tem um recurso ativo. Os canais da Fase 6 mostram **Pendente** enquanto faltar
+`META_APP_SECRET`/`META_WEBHOOK_VERIFY_TOKEN` (WhatsApp, Messenger, Instagram) e **Ligada** quando a empresa tem um
+canal ativo. Brevo/Mailchimp, Infinity e outras ficam para as fases indicadas no [PLAN.md](../PLAN.md). Nenhuma envia mensagens nem altera campanhas.

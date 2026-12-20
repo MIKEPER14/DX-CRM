@@ -1,5 +1,33 @@
 # Changelog
 
+## [0.6.0] — 20/12/2026
+### Adicionado (Fase 6)
+- **Caixa de entrada omnicanal** em três painéis (lista e filtros · conversa e resposta · ficha com contacto,
+  oportunidade, tags e outras conversas), com entradas por canal no menu: WhatsApp, Email, Facebook Messenger,
+  Instagram e Chat do website.
+- **Canais por empresa** (administradores): WhatsApp Business Cloud API, Messenger, Instagram Direct, email
+  (SMTP/IMAP) e chat do website, com tokens cifrados, teste de ligação, sincronização de modelos e leitura de email.
+- **Modo de teste por omissão**: as respostas ficam registadas e nada é enviado. A produção exige dados completos,
+  teste de ligação e confirmação. Canais e conversas de demonstração nunca enviam.
+- Regras das plataformas aplicadas no servidor: janela de 24 h e modelos aprovados (WhatsApp), `HUMAN_AGENT` até
+  7 dias só para pessoas (Messenger/Instagram), consentimento para modelos de marketing, exclusão com «STOP».
+- Atribuição, estados, notas internas, respostas rápidas (`/atalho`), anexos, pesquisa, mensagens por ler
+  (refletidas nos cartões do Kanban), associação a oportunidades.
+- **Webhook da Meta** (`/api/v1/public/meta/webhook`) com verificação e assinatura `X-Hub-Signature-256`,
+  idempotente, estados de entrega e multimédia guardada em Documentos.
+- **Chat do website** (`/api/v1/public/chat.js`): widget sem cookies, domínios autorizados e rate limiting.
+- **Agentes virtuais**: transferir e assumir conversas; API `inbox:reply` para o Rafael listar, ler, responder
+  (com as mesmas regras) e devolver conversas a um comercial.
+- **Histórico de Comunicações** e separador **Conversas** na ficha do contacto (iniciar por WhatsApp ou email).
+- Guia `docs/canais-comunicacao.md`.
+
+### Notas
+- Migração `0007` (5 tabelas novas, todas com RLS).
+- Novas variáveis (opcionais): `META_WEBHOOK_VERIFY_TOKEN`, `EMAIL_POLL_INTERVAL_MINUTES`.
+- A Meta só entrega mensagens num endereço público com HTTPS (Fase 10). Até lá, use o modo de teste e a demonstração.
+- Após atualizar execute `docker compose up -d --build`.
+
+
 ## [0.5.0] — 19/12/2026
 ### Adicionado (Fase 5)
 - **Ligações diretas às APIs oficiais**, por empresa, com OAuth (Google e Meta): sem intermediários. Tokens cifrados,

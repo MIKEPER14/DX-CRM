@@ -1018,7 +1018,133 @@ class SocialDaily(Base):
 
 
 # Tabelas isoladas por empresa através de RLS (coluna tenant_id).
+
+# ---------------------------------------------------------------- Fase 6: caixa de entrada omnicanal
+
+
+class Channel(Base):
+    """Canal de comunicação de uma empresa: WhatsApp Cloud API, Messenger, Instagram Direct, email ou chat do site.
+
+    `mode = test`: as respostas ficam registadas mas não são enviadas à plataforma. `live` exige credenciais e é
+    ativado explicitamente por um administrador. Os segredos (tokens, palavras-passe) ficam cifrados.
+    """
+
+    __tablename__ = "channels"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    kind: Mapped[str] = mapped_column(String(20))  # whatsapp | messenger | instagram | email | webchat
+    name: Mapped[str] = mapped_column(String(120))
+    # Identificador na plataforma (phone_number_id, ID da página, ID da conta Instagram, endereço de email,
+    # chave pública do chat). Único por tipo para encaminhar os webhooks para a empresa certa.
+    external_id: Mapped[str] = mapped_column(String(200))
+    config: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
+    secrets_enc: Mapped[str | None] = mapped_column(Text)
+    mode: Mapped[str] = mapped_column(String(10), default="test")  # test | live
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    status: Mapped[str] = mapped_column(String(20), default="ok")  # ok | error
+    last_error: Mapped[str | None] = mapped_column(String(500))
+    last_poll_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = _created()
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+    __table_args__ = (UniqueConstraint("kind", "external_id", name="uq_channel_kind_external"),)
+
+
+class Conversation(Base):
+    __tablename__ = "conversations"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    channel_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("channels.id", ondelete="CASCADE"), index=True
+    )
+    # wa_id, PSID, IGSID, email do remetente ou ID do visitante do chat
+    external_thread_id: Mapped[str] = mapped_column(String(320))
+    contact_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("contacts.id", ondelete="SET NULL"), index=True
+    )
+    opportunity_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("opportunities.id", ondelete="SET NULL"), index=True
+    )
+    subject: Mapped[str | None] = mapped_column(String(300))
+    display_name: Mapped[str | None] = mapped_column(String(200))
+    status: Mapped[str] = mapped_column(String(20), default="open")  # open | pending | closed
+    assigned_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), index=True
+    )
+    handled_by: Mapped[str] = mapped_column(String(10), default="human")  # human | agent
+    agent: Mapped[str | None] = mapped_column(String(40))
+    unread_count: Mapped[int] = mapped_column(Integer, default=0)
+    opted_out: Mapped[bool] = mapped_column(Boolean, default=False)
+    last_message_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
+    last_inbound_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_preview: Mapped[str | None] = mapped_column(String(300))
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = _created()
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+    __table_args__ = (UniqueConstraint("channel_id", "external_thread_id", name="uq_conversation_thread"),)
+
+
+class Message(Base):
+    __tablename__ = "messages"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    conversation_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("conversations.id", ondelete="CASCADE"), index=True
+    )
+    direction: Mapped[str] = mapped_column(String(10))  # in | out | note
+    sender: Mapped[str] = mapped_column(String(10), default="contact")  # contact | user | agent | system
+    user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
+    body: Mapped[str | None] = mapped_column(Text)
+    template: Mapped[dict | None] = mapped_column(JSONB)
+    attachments: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]")
+    external_id: Mapped[str | None] = mapped_column(String(300))
+    # received | test | sent | delivered | read | failed | blocked
+    status: Mapped[str] = mapped_column(String(20), default="received")
+    error: Mapped[str | None] = mapped_column(String(500))
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), index=True)
+
+    __table_args__ = (UniqueConstraint("conversation_id", "external_id", name="uq_message_external"),)
+
+
+class QuickReply(Base):
+    __tablename__ = "quick_replies"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    shortcut: Mapped[str] = mapped_column(String(40))
+    title: Mapped[str] = mapped_column(String(120))
+    body: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = _created()
+
+    __table_args__ = (UniqueConstraint("tenant_id", "shortcut", name="uq_quick_reply_shortcut"),)
+
+
+class MessageTemplate(Base):
+    """Modelos de mensagem do WhatsApp (aprovados pela Meta), obtidos da conta WhatsApp Business."""
+
+    __tablename__ = "message_templates"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    channel_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("channels.id", ondelete="CASCADE"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(200))
+    language: Mapped[str] = mapped_column(String(20))
+    category: Mapped[str | None] = mapped_column(String(40))  # MARKETING | UTILITY | AUTHENTICATION
+    status: Mapped[str | None] = mapped_column(String(40))
+    components: Mapped[list] = mapped_column(JSONB, default=list, server_default="[]")
+    synced_at: Mapped[datetime] = _created()
+
+    __table_args__ = (UniqueConstraint("channel_id", "name", "language", name="uq_template_name_lang"),)
+
 RLS_TABLES = [
+    "channels",
+    "conversations",
+    "messages",
+    "quick_replies",
+    "message_templates",
     "integration_connections",
     "integration_assets",
     "sync_runs",

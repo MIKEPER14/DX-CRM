@@ -53,7 +53,16 @@ INTEGRATIONS = [
     {"key": "gbp", "name": "Google Business Profile", "category": "Reputação", "phase": 5, "provider": "google",
      "description": "Visualizações, chamadas, pedidos de direções e avaliações por localização (só leitura)."},
     {"key": "whatsapp", "name": "WhatsApp Business Cloud API", "category": "Comunicações", "phase": 6,
-     "status": "planned", "description": "Caixa de entrada omnicanal com templates e janelas de 24h."},
+     "channel": "whatsapp", "description": "Caixa de entrada com modelos aprovados e janela de 24 h. Modo de teste "
+     "por omissão: nada é enviado até o administrador ativar a produção."},
+    {"key": "messenger", "name": "Facebook Messenger", "category": "Comunicações", "phase": 6, "channel": "messenger",
+     "description": "Mensagens da Página na caixa de entrada; respostas até 24 h (7 dias para respostas humanas)."},
+    {"key": "instagram", "name": "Instagram Direct", "category": "Comunicações", "phase": 6, "channel": "instagram",
+     "description": "Mensagens diretas da conta profissional ligada à Página do Facebook."},
+    {"key": "email", "name": "Email (SMTP/IMAP)", "category": "Comunicações", "phase": 6, "channel": "email",
+     "description": "Leitura da caixa por IMAP (sem marcar como lida) e respostas por SMTP."},
+    {"key": "webchat", "name": "Chat do website", "category": "Comunicações", "phase": 6, "channel": "webchat",
+     "description": "Widget de chat do CRM para o website (funciona localmente até à publicação na Fase 10)."},
     {"key": "email_mkt", "name": "Brevo, Mailchimp, Klaviyo", "category": "Email marketing", "phase": 7,
      "status": "planned", "description": "Campanhas, listas e exclusões com consentimento."},
     {"key": "infinity", "name": "Infinity Response", "category": "CRM externo", "phase": 7, "status": "planned",
@@ -84,7 +93,8 @@ GOOGLE_KINDS = {"ga4": "ga4_property", "google_ads": "ads_customer", "search_con
 def integrations(ctx: Ctx = Depends(get_ctx)):
     from sqlalchemy import select
 
-    from ..models import ConversionSettings, IntegrationAsset, IntegrationConnection
+    from ..models import Channel, ConversionSettings, IntegrationAsset, IntegrationConnection
+    from ..services.channel_providers import META_KINDS
     from ..services.oauth import google_ads_missing, missing_settings
 
     q = select(IntegrationAsset.kind).where(IntegrationAsset.enabled.is_(True))
@@ -95,6 +105,10 @@ def integrations(ctx: Ctx = Depends(get_ctx)):
     if ctx.active_tenant_id:
         q = q.where(IntegrationAsset.tenant_id == ctx.active_tenant_id)
         sq = sq.where(ConversionSettings.tenant_id == ctx.active_tenant_id)
+    chq = select(Channel.kind).where(Channel.enabled.is_(True))
+    if ctx.active_tenant_id:
+        chq = chq.where(Channel.tenant_id == ctx.active_tenant_id)
+    channels = set(ctx.db.scalars(chq))
     kinds = set(ctx.db.scalars(q))
     calendars = set(ctx.db.scalars(cq))
     live = any(s.mode == "live" for s in ctx.db.scalars(sq))
@@ -110,6 +124,12 @@ def integrations(ctx: Ctx = Depends(get_ctx)):
                          or (item["key"] == "outlook" and "microsoft" in calendars)
                          or (item["key"] in ("google_ads_conversions", "meta_capi") and live))
             item["status"] = "pending" if missing else ("connected" if connected else "available")
+            item["missing"] = missing
+        chan = item.pop("channel", None)
+        if chan:
+            missing = ["META_APP_SECRET", "META_WEBHOOK_VERIFY_TOKEN"] if chan in META_KINDS else []
+            missing = [m for m in missing if not getattr(get_settings(), m.lower())]
+            item["status"] = "pending" if missing else ("connected" if chan in channels else "available")
             item["missing"] = missing
         out.append(item)
     return out

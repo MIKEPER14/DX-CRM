@@ -10,12 +10,14 @@ from .routers import (
     auth,
     bi,
     capture,
+    channels,
     companies,
     conversions,
     custom_fields,
     dashboard,
     data_io,
     documents,
+    inbox,
     integrations,
     leads,
     marketing,
@@ -23,6 +25,7 @@ from .routers import (
     pipelines,
     proposals,
     public,
+    public_messaging,
     system,
     webhooks,
 )
@@ -35,8 +38,9 @@ app = FastAPI(
     description="API do DX-CRM by Digital Xperience. Autenticação por cookie de sessão; "
     "pedidos de escrita exigem o cabeçalho `X-DX-CSRF: 1`. A receção de leads em `/api/v1/hooks/{id}` "
     "usa o token do webhook. A API de agentes (`/api/v1/agent/...`) usa `Authorization: Bearer dxa_...`. "
-    "Os endpoints `/api/v1/public/...` servem o script de tracking e os formulários alojados.",
-    version="0.5.0",
+    "Os endpoints `/api/v1/public/...` servem o script de tracking, os formulários alojados, o chat do website "
+    "e o webhook da Meta (assinatura X-Hub-Signature-256).",
+    version="0.6.0",
     docs_url="/docs",
     openapi_url="/openapi.json",
 )
@@ -76,6 +80,7 @@ for r in (
     bi.router,
     capture.router,
     public.router,
+    public_messaging.router,
     agents.router,
     agent_api.router,
     conversions.router,
@@ -83,6 +88,8 @@ for r in (
     documents.router,
     integrations.router,
     marketing.router,
+    inbox.router,
+    channels.router,
     admin.router,
     system.router,
 ):
