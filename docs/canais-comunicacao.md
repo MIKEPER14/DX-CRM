@@ -35,7 +35,7 @@ Canais** (administradores).
    - Instagram: `messages`
 4. O CRM verifica a assinatura `X-Hub-Signature-256` de cada pedido e rejeita os que não forem válidos.
 
-> A Meta só consegue entregar mensagens a um endereço público com HTTPS. Isso acontece com a publicação (Fase 10).
+> A Meta só consegue entregar mensagens a um endereço público com HTTPS. Publique o CRM seguindo [publicacao.md](publicacao.md).
 > Até lá, use os canais em modo de teste e as conversas de demonstração.
 
 ## WhatsApp Business (Cloud API)
@@ -68,7 +68,7 @@ recebido («Re: assunto», `In-Reply-To`).
 Crie um canal «Chat do website», indique os domínios autorizados e copie o código para o site (antes de `</body>`).
 O widget não usa cookies: guarda apenas um identificador aleatório da conversa no navegador do visitante. As respostas
 da equipa aparecem no widget em poucos segundos. Enquanto o CRM só corre no seu computador, o chat só funciona
-localmente (publicação na Fase 10).
+localmente até o CRM ser publicado ([publicacao.md](publicacao.md)).
 
 ## Agentes virtuais (API do Rafael)
 

@@ -1,6 +1,7 @@
 """Administração: clientes (empresas), utilizadores, auditoria e pesquisa global."""
 import re
 import uuid
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, EmailStr, Field
@@ -19,6 +20,7 @@ from ..models import (
     UserTenantAccess,
 )
 from ..security import hash_password, validate_password_strength
+from ..services.sessions import revoke_all as revoke_all_sessions
 from ..services.modules import PLAN_LABELS, apply_plan, catalog, effective
 from ..services.pipelines import create_pipeline
 from .opportunities import scope_opportunities
@@ -210,11 +212,15 @@ def update_user(uid: uuid.UUID, body: UserUpdate, ctx: Ctx = Depends(admin)):
             raise HTTPException(400, "Não pode desativar a sua própria conta.")
         u.is_active = body.is_active
         u.session_version += 1
+        if not body.is_active:
+            revoke_all_sessions(ctx.db, u.id, "desativado")  # user_sessions não tem RLS
     if body.password:
         if err := validate_password_strength(body.password):
             raise HTTPException(422, err)
         u.password_hash = hash_password(body.password)
+        u.password_changed_at = datetime.now(UTC)
         u.session_version += 1
+        revoke_all_sessions(ctx.db, u.id, "palavra_passe_admin")
     if body.assigned_tenant_ids is not None:
         if ctx.role != Role.super_admin:
             raise HTTPException(403, "Apenas o Super Administrador atribui clientes a gestores de conta.")

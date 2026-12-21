@@ -127,7 +127,24 @@ Legenda: [x] concluído e testado · [ ] por fazer · (Fn) fase prevista
 - [x] Módulo «Inteligência Artificial local» no plano Premium (migração `0010`, 8 tabelas novas com RLS)
 - [x] Testes: 15 testes de backend com Ollama/Qdrant simulados + 3 de frontend + teste E2E no browser (13/13, modelo simulado)
 
+## Fase 10 — Segurança, RGPD, otimização, testes e preparação para produção ✅
+- [x] 2FA TOTP (QR, chave manual, 10 códigos de recuperação de uso único, segredo cifrado, sem reutilização de códigos); login em dois passos; desativar/regenerar com palavra-passe + código
+- [x] 2FA obrigatória por perfil (`MFA_REQUIRED_ROLES`): ecrã de configuração e bloqueio no servidor até estar ativa
+- [x] Sessões individuais: lista por utilizador (navegador, IP, última atividade), terminar uma ou todas, fim por inatividade; logout invalida o cookie no servidor
+- [x] Bloqueio de conta após tentativas falhadas (palavra-passe e código 2FA), desbloqueio pelo administrador, eventos auditados
+- [x] Recuperação de palavra-passe: «Esqueci-me» com resposta genérica e email (SMTP opcional), ligação gerada pelo administrador, token de uso único guardado em hash
+- [x] Página Segurança (utilizadores, 2FA, sessões, bloqueios, ações, eventos, «Preparação para produção», regras em vigor) e página Permissões (matriz por perfil)
+- [x] RGPD: exportação JSON dos dados de um contacto, eliminação/anonimização com confirmação e registo, políticas de retenção por empresa (desligadas por omissão, com simulação), retenção da auditoria; tarefa diária no worker
+- [x] Monitorização do sistema (BD, Redis, worker, Qdrant, Ollama, filas, sessões, cópias de segurança)
+- [x] Cópias automáticas diárias (serviço `backup`: base de dados + documentos, retenção, estado) e `restore.ps1`/`restore.sh` com documentos; reposição testada numa BD limpa
+- [x] Endurecimento: Content-Security-Policy, Permissions-Policy, HSTS com HTTPS, `no-store` na API, IP real só de proxies internos, gzip, `index.html` sem cache, uvicorn com vários processos
+- [x] Publicação (só configuração): Caddy com HTTPS automático (`--profile proxy`) e Cloudflare Tunnel (`--profile tunnel`); configurações validadas (`caddy validate`, `nginx -t`, `docker compose config`)
+- [x] Migração `0011` (2 tabelas novas com RLS + sessões e redefinições); versão 1.0.0
+- [x] Testes: 22 testes de backend novos + 2 de frontend + E2E no browser com a CSP de produção (11/11, incluindo 2FA obrigatória)
+- [x] Documentação: docs/seguranca.md, docs/backups.md, docs/publicacao.md; manuais de instalação, utilização e arquitetura atualizados
+
 ## Próximos passos
 - [ ] Instalar os modelos (`ollama pull qwen3:14b`, `ollama pull bge-m3`) e validar a qualidade das respostas com dados reais
-- [ ] (F10) Publicação do tracking e dos formulários na Internet (PUBLIC_BASE_URL com HTTPS); até lá só funcionam no computador local
-- [ ] (F10) 2FA, recuperação de palavra-passe por email, exportação/eliminação RGPD, políticas de retenção, testes E2E, HTTPS
+- [ ] Preencher no `.env` as credenciais pendentes (Google, Meta, Microsoft, SMTP, tokens dos canais) — ver docs/ligacoes-plataformas.md e docs/seguranca.md
+- [ ] Decidir a publicação (domínio + Caddy, ou Cloudflare Tunnel), ativar `MFA_REQUIRED_ROLES` e seguir docs/publicacao.md
+- [ ] Copiar a pasta `backups/` regularmente para fora do computador (disco externo, NAS ou nuvem)

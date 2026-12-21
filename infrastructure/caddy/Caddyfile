@@ -1,0 +1,33 @@
+# Reverse proxy com HTTPS automático (Let's Encrypt) para o DX-CRM.
+# Só é usado com: docker compose --profile proxy up -d   (ver docs/publicacao.md)
+# Requisitos: um domínio (ex.: crm.digitalxperience.pt) a apontar para o IP público deste servidor e as portas
+# 80 e 443 encaminhadas no router. PostgreSQL, Redis, Qdrant e Ollama continuam sem portas expostas.
+{
+	email {$DX_ACME_EMAIL}
+	servers {
+		# O Caddy é a entrada: substitui qualquer X-Forwarded-For enviado pelo visitante.
+		trusted_proxies static private_ranges
+	}
+}
+
+{$DX_DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+
+	# A documentação interativa da API não fica pública.
+	@docs path /docs /docs/* /redoc /openapi.json
+	respond @docs 404
+
+	reverse_proxy frontend:80 {
+		header_up X-Forwarded-Proto https
+	}
+
+	log {
+		output stdout
+		format console
+	}
+}

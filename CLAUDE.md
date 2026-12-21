@@ -56,6 +56,14 @@ resumido em PLAN.md. Interface e documentação em **Português de Portugal**; m
   RLS). Sugestões (`services/ai_generate.py`) ficam em rascunho até uma pessoa aplicar; publicar respostas a
   avaliações só por administradores e nunca em demo. Lead scoring em `services/lead_scoring.py`, insights em
   `services/insights.py`, KPI em `services/kpi.py` (tarefas periódicas no `worker`).
+- Segurança (Fase 10): sessões em `user_sessions` (JWT com `sid`, validadas em `deps.get_ctx`); 2FA em
+  `services/mfa.py`; tokens com `purpose` nunca valem como sessão; recuperação de palavra-passe só guarda o hash.
+  `user_sessions` e `password_resets` não têm RLS: só se leem para o próprio utilizador ou para utilizadores já
+  visíveis pelo RLS de `users`; as regras de quem gere quem estão em `routers/admin.py` e `routers/security_admin.py`. Nos testes, `mailer._smtp` é substituído.
+- RGPD (`services/privacy.py`): eliminação = anonimização (nunca apagar oportunidades/valores); retenção desligada
+  por omissão. Nova tabela com dados pessoais → incluir na exportação e na eliminação.
+- Infraestrutura: serviço `backup` (sempre), `caddy` (perfil `proxy`) e `cloudflared` (perfil `tunnel`);
+  nunca ativar perfis de publicação sem pedido explícito.
 - Ficheiros carregados: `services/storage.py` (validação por conteúdo, `UPLOADS_DIR/<empresa>/<uuid>`).
 - `frontend/src`: React Router, TanStack Query, dnd-kit, Recharts, componentes em `components/ui`.
 

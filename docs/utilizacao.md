@@ -2,8 +2,15 @@
 
 ## Entrar
 
-Abra http://localhost:3000 e entre com o email e a palavra-passe. Após 10 tentativas num minuto (por email ou
-endereço IP) o acesso fica bloqueado durante esse minuto. Em **Configurações** pode alterar a palavra-passe e terminar todas as sessões.
+Abra http://localhost:3000 e entre com o email e a palavra-passe. Se tiver a autenticação de dois fatores (2FA)
+ativa, introduza a seguir o código de 6 dígitos da aplicação (ou um código de recuperação em «Perdi o acesso à
+aplicação»). Após várias palavras-passe erradas a conta fica bloqueada durante alguns minutos.
+
+Esqueceu-se da palavra-passe? Use **Esqueci-me da palavra-passe**: recebe uma ligação por email (se o email do
+sistema estiver configurado) ou peça ao administrador uma ligação de redefinição.
+
+Em **Configurações** pode alterar a palavra-passe, ativar a 2FA, gerar novos códigos de recuperação e ver ou
+terminar as sessões abertas noutros dispositivos. Detalhes em [seguranca.md](seguranca.md).
 
 ## Perfis
 
@@ -236,7 +243,15 @@ Inteligência Artificial): **Resumir contacto** e **Sugerir follow-up**; nas reu
 Google Business Profile: **Sugerir resposta com IA** (aprovar e, para administradores, publicar); no Search
 Console: **Recomendações SEO**. Nada é enviado ou publicado sem uma pessoa decidir. Detalhes em [ia.md](ia.md).
 
-## Módulos futuros
+## Segurança, privacidade e sistema (administradores)
 
-Os itens do menu marcados com o número da fase abrem a página "Módulo ainda não disponível" — não têm
-funcionalidade simulada.
+- **Permissões** — o que cada perfil pode fazer.
+- **Segurança** — estado da 2FA, sessões e bloqueios de cada utilizador; desbloquear, terminar sessões, repor a
+  2FA e gerar ligações de redefinição de palavra-passe; eventos de segurança e lista «Preparação para produção».
+- **Privacidade e RGPD** — políticas de retenção (com simulação) e registo de eliminações. A exportação e a
+  eliminação dos dados de uma pessoa fazem-se na ficha do contacto, separador **Consentimentos**.
+- **Auditoria** — registo das ações sensíveis e alterações comerciais.
+- **Monitorização do sistema** (Super Administrador) — estado da base de dados, Redis, worker, Qdrant e Ollama,
+  filas, sessões e cópias de segurança.
+
+Ver [seguranca.md](seguranca.md), [backups.md](backups.md) e [publicacao.md](publicacao.md).

@@ -6,6 +6,8 @@ import { api, ApiError } from "@/lib/api";
 import { ROLE_LABELS } from "@/lib/format";
 import { useSession, useTheme } from "@/state/session";
 import { CalendarCard } from "@/components/integrations/CalendarCard";
+import { SessionsCard } from "@/components/security/SessionsCard";
+import { TwoFactorCard } from "@/components/security/TwoFactorCard";
 import { OAuthResult, useOAuthReturn } from "./Integrations";
 
 export default function SettingsPage() {
@@ -50,7 +52,7 @@ export default function SettingsPage() {
         </div>
       </Card>
       <Card className="p-5">
-        <h2 className="font-semibold">Segurança</h2>
+        <h2 className="font-semibold">Palavra-passe</h2>
         <div className="mt-3 grid gap-3 sm:grid-cols-3">
           <Field label="Palavra-passe atual"><Input type="password" autoComplete="current-password" value={pw.current} onChange={(e) => setPw({ ...pw, current: e.target.value })} /></Field>
           <Field label="Nova palavra-passe"><Input type="password" autoComplete="new-password" value={pw.next} onChange={(e) => setPw({ ...pw, next: e.target.value })} /></Field>
@@ -61,8 +63,10 @@ export default function SettingsPage() {
           <Button disabled={!pw.current || !pw.next || pw.next !== pw.confirm} loading={change.isPending} onClick={() => change.mutate()}>Alterar palavra-passe</Button>
           <Button variant="outline" loading={logoutAll.isPending} onClick={() => logoutAll.mutate()}>Terminar todas as sessões</Button>
         </div>
-        <p className="mt-3 text-xs text-muted">A autenticação de dois fatores (2FA) e a recuperação de palavra-passe por email estão planeadas para a Fase 10.</p>
+        <p className="mt-3 text-xs text-muted">Se se esquecer da palavra-passe, use «Esqueci-me da palavra-passe» no ecrã de entrada ou peça uma ligação de redefinição ao administrador.</p>
       </Card>
+      <TwoFactorCard />
+      <SessionsCard />
       {me?.role !== "viewer" && hasModule("tarefas") && <CalendarCard />}
       {isSuper && (
         <Card className="p-5">

@@ -3,6 +3,7 @@ import { Card, PageHeader, Spinner } from "@/components/ui";
 import { api } from "@/lib/api";
 import { fmtDateTime } from "@/lib/format";
 import { useSession } from "@/state/session";
+import { SECURITY_ACTIONS } from "./Security";
 
 interface Entry {
   id: string;
@@ -37,6 +38,8 @@ const ACTIONS: Record<string, string> = {
   user_updated: "Utilizador alterado",
   demo_seeded: "Dados de demonstração criados",
   demo_removed: "Dados de demonstração removidos",
+  privacy_retention_updated: "Políticas de retenção alteradas",
+  privacy_retention_applied: "Políticas de retenção aplicadas",
 };
 
 export default function AuditPage() {
@@ -44,7 +47,7 @@ export default function AuditPage() {
   const { data, isLoading } = useQuery({ queryKey: ["audit", tenantId], queryFn: () => api<Entry[]>("/audit", { query: { limit: 200 } }) });
   return (
     <div>
-      <PageHeader title="Auditoria e Segurança" subtitle="Registo das ações sensíveis e das alterações comerciais (últimos 200 eventos)." />
+      <PageHeader title="Auditoria" subtitle="Registo das ações sensíveis e das alterações comerciais (últimos 200 eventos)." />
       {isLoading ? (
         <Spinner />
       ) : (
@@ -57,7 +60,7 @@ export default function AuditPage() {
               {data?.map((e) => (
                 <tr key={e.id} className="border-t">
                   <td className="whitespace-nowrap px-3 py-2 text-xs">{fmtDateTime(e.created_at)}</td>
-                  <td className="px-3 py-2">{ACTIONS[e.action] ?? e.action}</td>
+                  <td className="px-3 py-2">{ACTIONS[e.action] ?? SECURITY_ACTIONS[e.action] ?? e.action}</td>
                   <td className="px-3 py-2 text-xs">{e.user_name ?? "—"}</td>
                   <td className="max-w-md truncate px-3 py-2 text-xs text-muted" title={JSON.stringify(e.data)}>{Object.keys(e.data).length ? JSON.stringify(e.data) : "—"}</td>
                   <td className="px-3 py-2 text-xs">{e.ip ?? "—"}</td>

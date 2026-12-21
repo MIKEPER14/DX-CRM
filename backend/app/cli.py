@@ -50,6 +50,7 @@ def grant() -> None:
         c.execute(text(f"GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO {role}"))
         c.execute(text(f"GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO {role}"))
         c.execute(text(f"REVOKE ALL ON alembic_version FROM {role}"))
+        c.execute(text(f"GRANT SELECT ON alembic_version TO {role}"))  # só leitura (monitorização)
     engine.dispose()
 
 

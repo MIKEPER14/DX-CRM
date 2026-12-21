@@ -9,6 +9,8 @@ from sqlalchemy.orm import Session
 
 from .db import new_session, set_rls
 from .models import STAFF_ROLES, Role, Tenant, User, UserTenantAccess
+from .services import mfa as mfa_service
+from .services import sessions as session_service
 from .services.modules import enforce_path
 from .security import SESSION_COOKIE, decode_session_token
 
@@ -32,6 +34,7 @@ class Ctx:
     tenant_ids: list[uuid.UUID] = field(default_factory=list)
     active_tenant_id: uuid.UUID | None = None
     global_view: bool = False  # super admin sem empresa selecionada
+    session_id: uuid.UUID | None = None
 
     @property
     def role(self) -> Role:
@@ -73,6 +76,18 @@ def get_ctx(
     user = db.get(User, uuid.UUID(payload["sub"]))
     if not user or not user.is_active or user.session_version != payload.get("sv"):
         raise _unauthorized()
+    session = session_service.validate(db, user, payload.get("sid"))
+    if not session:
+        raise _unauthorized()
+
+    path = request.url.path
+    api_path = path[len("/api/v1"):] if path.startswith("/api/v1") else path
+    # 2FA obrigatória para o perfil: até ser ativada só as rotas de autenticação ficam disponíveis.
+    if (mfa_service.required_for(user.role.value) and not user.mfa_enabled_at
+            and not api_path.startswith("/auth/")):
+        raise HTTPException(status.HTTP_403_FORBIDDEN,
+                            {"code": "mfa_setup_required",
+                             "message": "Ative a autenticação de dois fatores para continuar."})
 
     requested: uuid.UUID | None = None
     if x_dx_tenant:
@@ -81,7 +96,7 @@ def get_ctx(
         except ValueError:
             raise HTTPException(400, "Empresa inválida.") from None
 
-    ctx = Ctx(user=user, db=db)
+    ctx = Ctx(user=user, db=db, session_id=session.id)
     if user.role == Role.super_admin:
         if requested:
             tenant = db.get(Tenant, requested)
@@ -112,8 +127,6 @@ def get_ctx(
         ctx.active_tenant_id = user.tenant_id
 
     # Módulos contratados: bloqueia rotas de módulos que a empresa ativa não tem no seu plano.
-    path = request.url.path
-    api_path = path[len("/api/v1"):] if path.startswith("/api/v1") else path
     enforce_path(db, ctx.tenant_ids, ctx.active_tenant_id, ctx.global_view, api_path)
 
     # A partir daqui todas as consultas ficam limitadas pelo RLS.

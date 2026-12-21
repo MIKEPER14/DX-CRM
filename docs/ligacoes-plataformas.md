@@ -29,7 +29,7 @@ Com `PUBLIC_BASE_URL=http://localhost:3000` (o valor por omissão), registe exat
 | Microsoft | `http://localhost:3000/api/v1/integrations/oauth/microsoft/callback` |
 
 A página **Integrações** mostra estes endereços com um botão para copiar. Quando o CRM for publicado com HTTPS
-(Fase 10), acrescente os novos endereços (`https://crm.seudominio.pt/api/v1/...`) e atualize `PUBLIC_BASE_URL`.
+([publicacao.md](publicacao.md)), acrescente os novos endereços (`https://crm.seudominio.pt/api/v1/...`) e atualize `PUBLIC_BASE_URL`.
 
 ---
 

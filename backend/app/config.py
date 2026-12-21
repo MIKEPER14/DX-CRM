@@ -89,6 +89,23 @@ class Settings(BaseSettings):
     ai_insights_interval_minutes: int = 1440
     lead_scoring_interval_minutes: int = 60
     kpi_monitor_interval_minutes: int = 60
+    # Fase 10: segurança e RGPD.
+    session_idle_minutes: int = 120  # termina a sessão após N minutos sem atividade (0 = só o limite total)
+    mfa_required_roles: str = ""  # ex.: "super_admin,account_manager,client_admin" obriga a 2FA nesses perfis
+    mfa_issuer: str = "DX-CRM"
+    login_lockout_attempts: int = 8  # tentativas falhadas seguidas até bloquear a conta temporariamente
+    login_lockout_minutes: int = 15
+    password_reset_minutes: int = 60
+    # Email do sistema (recuperação de palavra-passe). Sem SMTP_HOST, nenhum email é enviado.
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_from: str = ""
+    smtp_starttls: bool = True
+    audit_retention_days: int = 0  # 0 = guardar a auditoria indefinidamente
+    privacy_retention_interval_minutes: int = 1440
+    backups_dir: str = "/backups"
 
 
 @lru_cache
