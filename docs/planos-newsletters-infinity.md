@@ -73,7 +73,7 @@ Sem token (ou se a conta não tiver acesso à API), a integração fica **penden
 - **Webhook autorizado**: num workflow da Infinity Response, ação «Webhook» (POST) para
   `<PUBLIC_BASE_URL>/api/v1/public/infinity/<chave>` com o cabeçalho `X-DX-Webhook-Token: <segredo>`. Campos aceites:
   `contact_id`, `first_name`, `last_name`, `email`, `phone`, `tags` (ou os nomes da API). Só funciona depois de o
-  CRM estar publicado (Fase 10).
+  CRM estar publicado com HTTPS ([publicacao.md](publicacao.md)).
 
 ### Estados, etiquetas, duplicados e ciclos
 - O estado da lead no CRM segue como etiqueta (por omissão `dx-nova`, `dx-contactada`, `dx-qualificada`,

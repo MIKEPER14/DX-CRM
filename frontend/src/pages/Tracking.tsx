@@ -112,7 +112,7 @@ function TrackingInner() {
         </div>
         <p className="mt-2 text-xs text-muted">
           Os formulários do site recebem campos ocultos (dx_visitor_id, utm_*, gclid…) que os webhooks e os formulários do DX-CRM associam à lead.
-          O endereço do script depende de PUBLIC_BASE_URL: enquanto o DX-CRM corre só neste computador, o tracking só funciona aqui (publicação na Fase 10).
+          O endereço do script depende de PUBLIC_BASE_URL: enquanto o DX-CRM corre só neste computador, o tracking só funciona aqui. Para os websites dos clientes, publique o CRM com HTTPS (ver docs/publicacao.md).
         </p>
       </Card>
       <Card className="p-0">

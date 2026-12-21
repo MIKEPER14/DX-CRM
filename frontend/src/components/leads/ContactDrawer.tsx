@@ -16,6 +16,7 @@ import type { MeetingStatus, Touch } from "@/lib/types";
 import { DocumentsPanel } from "@/components/documents/DocumentsPanel";
 import { ContactProposals } from "@/components/proposals/ContactProposals";
 import { ContactAi } from "@/components/ai/ContactAi";
+import { GdprPanel } from "@/components/security/GdprPanel";
 
 interface Ficha {
   contact: Contact;
@@ -297,7 +298,7 @@ function OpportunityEditor({ o, onSaved }: { o: Opportunity & { stage_name: stri
 }
 
 export function ContactDrawer({ contactId, onClose }: { contactId: string | null; onClose: () => void }) {
-  const { canWrite, hasModule } = useSession();
+  const { canWrite, hasModule, isAdmin } = useSession();
   const qc = useQueryClient();
   const [tab, setTab] = useState<TabKey>("geral");
   const { data, isLoading, refetch } = useQuery({
@@ -577,7 +578,8 @@ export function ContactDrawer({ contactId, onClose }: { contactId: string | null
                     </div>
                   )}
                 </div>
-                <p className="text-xs text-muted">Exportação e eliminação de dados pessoais (RGPD) estão planeadas para a Fase 10.</p>
+                {isAdmin ? <GdprPanel contactId={c.id} anonymizedAt={c.anonymized_at} />
+                  : <p className="text-xs text-muted">Pedidos de acesso ou eliminação de dados pessoais (RGPD) são tratados por um administrador.</p>}
               </div>
             )}
           </div>

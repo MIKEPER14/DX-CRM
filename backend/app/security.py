@@ -40,7 +40,7 @@ def _secret() -> str:
     return key
 
 
-def create_session_token(user_id: str, session_version: int) -> str:
+def create_session_token(user_id: str, session_version: int, sid: str | None = None) -> str:
     now = datetime.now(UTC)
     payload = {
         "sub": user_id,
@@ -48,14 +48,37 @@ def create_session_token(user_id: str, session_version: int) -> str:
         "iat": now,
         "exp": now + timedelta(minutes=get_settings().session_minutes),
     }
+    if sid:
+        payload["sid"] = sid
     return jwt.encode(payload, _secret(), algorithm=ALGORITHM)
 
 
 def decode_session_token(token: str) -> dict | None:
     try:
-        return jwt.decode(token, _secret(), algorithms=[ALGORITHM])
+        payload = jwt.decode(token, _secret(), algorithms=[ALGORITHM])
     except jwt.PyJWTError:
         return None
+    # Tokens com finalidade própria (ex.: passo 2FA) nunca valem como sessão.
+    return None if payload.get("purpose") else payload
+
+
+def create_purpose_token(user_id: str, session_version: int, purpose: str, minutes: int = 5) -> str:
+    now = datetime.now(UTC)
+    payload = {"sub": user_id, "sv": session_version, "purpose": purpose, "iat": now,
+               "exp": now + timedelta(minutes=minutes)}
+    return jwt.encode(payload, _secret(), algorithm=ALGORITHM)
+
+
+def decode_purpose_token(token: str, purpose: str) -> dict | None:
+    try:
+        payload = jwt.decode(token, _secret(), algorithms=[ALGORITHM])
+    except jwt.PyJWTError:
+        return None
+    return payload if payload.get("purpose") == purpose else None
+
+
+def token_hash(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
 
 
 def _fernet() -> Fernet:

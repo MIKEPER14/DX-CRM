@@ -100,22 +100,22 @@ plano). Arranca com os restantes; para ver o que está a fazer: `docker compose 
 
 ## Cópias de segurança
 
-```bash
-./scripts/backup.sh                         # cria backups/dxcrm-AAAAMMDD-HHMMSS.dump
-./scripts/restore.sh backups/<ficheiro>.dump   # pede confirmação antes de substituir
-```
+O serviço `backup` faz uma cópia automática todos os dias (base de dados e documentos) para a pasta `backups/` e
+guarda 14 dias. Cópia imediata, reposição e recomendações em [backups.md](backups.md).
 
-A cópia inclui também os documentos carregados (`backups/uploads-AAAAMMDD-HHMMSS.tar.gz`). Para os repor,
-com o DX-CRM a correr: `docker compose cp backups/<ficheiro>.tar.gz backend:/tmp/u.tar.gz` e
-`docker compose exec backend tar -C /data -xzf /tmp/u.tar.gz` (substitui ficheiros com o mesmo nome).
+```bash
+./scripts/backup.sh                                        # cópia manual imediata
+./scripts/restore.sh backups/<ficheiro>.dump [backups/<documentos>.tar.gz]   # pede confirmação
+```
 
 A pasta `backups/` está no `.gitignore`. Copie os ficheiros para um local seguro fora do computador.
 
 ## Acesso a partir da Internet (opcional, só quando decidir)
 
-Por defeito nada é exposto. Para acesso remoto, use um túnel (Cloudflare Tunnel, Tailscale) ou um
-reverse proxy com HTTPS à frente da porta 3000, e defina `COOKIE_SECURE=true` e `PUBLIC_BASE_URL` no `.env`.
-Nunca exponha PostgreSQL, Redis, Qdrant ou Ollama.
+Por omissão nada é exposto. Para publicar com HTTPS há duas opções prontas, que só arrancam quando pedidas:
+Caddy com domínio próprio (`docker compose --profile proxy up -d`) ou Cloudflare Tunnel
+(`docker compose --profile tunnel up -d`). Antes, siga a lista de [publicacao.md](publicacao.md) (2FA obrigatória,
+`COOKIE_SECURE=true`, `PUBLIC_BASE_URL` em HTTPS). Nunca exponha PostgreSQL, Redis, Qdrant ou Ollama.
 
 ## Problemas comuns
 

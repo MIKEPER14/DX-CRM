@@ -93,11 +93,21 @@ Formulários / Rafael / n8n ──► POST /api/v1/hooks/{id}  (token por webhoo
 
 ## Segurança
 
-- Sessão em cookie `httpOnly`, `SameSite=Strict` (`Secure` com `COOKIE_SECURE=true`); "terminar todas as sessões"
-  invalida tokens antigos.
+- Sessão em cookie `httpOnly`, `SameSite=Strict` (`Secure` com `COOKIE_SECURE=true`). Cada login cria uma linha
+  em `user_sessions` (o JWT leva o `sid`); `deps.get_ctx` valida-a em cada pedido (terminada, expirada ou inativa
+  há mais de `SESSION_IDLE_MINUTES` → 401), por isso terminar uma sessão invalida-a mesmo que o cookie seja copiado.
+- 2FA TOTP (`services/mfa.py`, segredo cifrado, códigos de recuperação em hash, contador anti-reutilização);
+  login em dois passos com um token de finalidade `mfa` de 5 minutos que nunca vale como sessão. Perfis em
+  `MFA_REQUIRED_ROLES` só acedem a `/auth/*` até ativarem a 2FA (403 `mfa_setup_required`).
+- Bloqueio de conta após `LOGIN_LOCKOUT_ATTEMPTS` falhas; recuperação de palavra-passe com token de uso único
+  (só o hash em `password_resets`) e email por `services/mailer.py`.
+- RGPD (`services/privacy.py`): exportação JSON, anonimização do contacto e políticas de retenção por empresa
+  (`privacy_settings`, aplicadas pelo worker); registo em `data_erasures`.
 - Proteção CSRF: escritas exigem o cabeçalho `X-DX-CSRF: 1`.
 - Limitação de tentativas de login e de pedidos a webhooks (Redis, com alternativa em memória).
-- Cabeçalhos de segurança (X-Frame-Options, nosniff, Referrer-Policy).
+- Cabeçalhos de segurança: Content-Security-Policy (nginx), X-Frame-Options, nosniff, Referrer-Policy,
+  Permissions-Policy, HSTS com HTTPS e `Cache-Control: no-store` na API. O nginx só aceita `X-Forwarded-For` da
+  rede interna do Docker (Caddy/cloudflared).
 - Auditoria de alterações relevantes (quem, quando, o quê, IP).
 - **Módulos contratados** (Fase 7): `deps.get_ctx` recusa (403 `module_not_contracted`) os pedidos às rotas de
   módulos fora do plano da empresa ativa; os endpoints públicos, a API dos agentes e as tarefas automáticas fazem a
@@ -124,6 +134,7 @@ ativa (`X-DX-Tenant`).
 
 ## Testes e CI
 
-- `backend/tests`: autenticação, CSRF, isolamento (API e RLS), perfis, Kanban, webhooks, métricas, dashboard, demo.
+- `backend/tests`: autenticação, sessões, 2FA, recuperação de palavra-passe, RGPD, CSRF, isolamento (API e RLS),
+  perfis, Kanban, webhooks, métricas, dashboard, demo e um ficheiro por fase.
 - `frontend`: typecheck, testes unitários (vitest) e build.
 - `.github/workflows/ci.yml` corre tudo em cada push/PR, incluindo `docker compose build`.

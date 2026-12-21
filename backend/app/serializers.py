@@ -55,6 +55,7 @@ def contact_out(c: Contact) -> dict:
         "first_name": c.first_name,
         "last_name": c.last_name,
         "full_name": c.full_name,
+        "anonymized_at": c.anonymized_at.isoformat() if c.anonymized_at else None,
         "email": c.email,
         "phone": c.phone,
         "whatsapp": c.whatsapp,

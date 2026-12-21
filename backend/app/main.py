@@ -30,10 +30,12 @@ from .routers import (
     notifications,
     opportunities,
     pipelines,
+    privacy,
     proposals,
     public,
     public_messaging,
     report_schedules,
+    security_admin,
     system,
     webhooks,
     workflows,
@@ -49,7 +51,7 @@ app = FastAPI(
     "usa o token do webhook. A API de agentes (`/api/v1/agent/...`) usa `Authorization: Bearer dxa_...`. "
     "Os endpoints `/api/v1/public/...` servem o script de tracking, os formulários alojados, o chat do website "
     "e o webhook da Meta (assinatura X-Hub-Signature-256).",
-    version="0.9.0",
+    version="1.0.0",
     docs_url="/docs",
     openapi_url="/openapi.json",
 )
@@ -68,6 +70,12 @@ async def security_headers(request: Request, call_next):
     response = await call_next(request)
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()")
+    # Respostas da API com dados de clientes nunca ficam em cache (proxies ou navegador).
+    if path.startswith(API) and not path.startswith(f"{API}/public/"):
+        response.headers.setdefault("Cache-Control", "no-store")
+    if get_settings().public_base_url.startswith("https://"):
+        response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
     # Os formulários alojados podem ser incorporados (iframe) nos domínios autorizados via CSP frame-ancestors.
     if not path.startswith(f"{API}/public/forms/"):
         response.headers.setdefault("X-Frame-Options", "DENY")
@@ -109,6 +117,8 @@ for r in (
     knowledge.router,
     lead_scoring.router,
     kpi_monitors.router,
+    privacy.router,
+    security_admin.router,
     admin.router,
     system.router,
 ):

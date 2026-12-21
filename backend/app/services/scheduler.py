@@ -210,6 +210,32 @@ def _queue_loop() -> None:
         time.sleep(max(1, s.automation_poll_seconds))
 
 
+HEARTBEAT_KEY = "dx:worker:heartbeat"
+
+
+def _heartbeat() -> None:
+    """Sinal de vida lido pela Monitorização do sistema."""
+    r = _redis()
+    if r is None:
+        return
+    try:
+        r.set(HEARTBEAT_KEY, datetime.now(UTC).isoformat(), ex=900)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def run_privacy_retention() -> dict:
+    from .privacy import run_all
+
+    db = new_session()
+    try:
+        set_rls(db, bypass=True)
+        with db.begin():
+            return run_all(db)
+    finally:
+        db.close()
+
+
 def _loop() -> None:
     s = get_settings()
     last: dict[str, float] = {}
@@ -224,9 +250,12 @@ def _loop() -> None:
         ("lead_scoring", s.lead_scoring_interval_minutes, run_lead_scoring),
         ("kpi_monitors", s.kpi_monitor_interval_minutes, run_kpi_monitors),
         ("ai_insights", s.ai_insights_interval_minutes, run_ai_insights),
+        ("privacy_retention", s.privacy_retention_interval_minutes, run_privacy_retention),
     ]
+    _heartbeat()
     time.sleep(30)
     while True:
+        _heartbeat()
         for name, minutes, fn in jobs:
             if minutes <= 0 or time.time() - last.get(name, 0) < minutes * 60:
                 continue

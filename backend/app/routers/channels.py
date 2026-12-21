@@ -83,8 +83,8 @@ def webhook_info() -> dict:
             "verify_token_set": bool(s.meta_webhook_verify_token), "app_secret_set": bool(s.meta_app_secret),
             "fields": {"whatsapp": ["messages"], "messenger": ["messages", "messaging_postbacks"],
                        "instagram": ["messages"]},
-            "public_note": "O endereço tem de estar acessível na Internet para a Meta entregar as mensagens: só "
-                           "acontece depois da publicação (Fase 10). Até lá, use o modo de teste."}
+            "public_note": "O endereço tem de estar acessível na Internet com HTTPS para a Meta entregar as "
+                           "mensagens (ver docs/publicacao.md). Até lá, use o modo de teste."}
 
 
 def webchat_snippet(ch: Channel) -> str:

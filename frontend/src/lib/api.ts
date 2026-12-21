@@ -46,7 +46,7 @@ export async function api<T = unknown>(
     if (typeof detail === "string") msg = detail;
     else if (detail?.message) msg = detail.message;
     else if (Array.isArray(detail)) msg = "Verifique os dados introduzidos.";
-    if (res.status === 401 && path !== "/auth/login") window.dispatchEvent(new Event("dx:unauthorized"));
+    if (res.status === 401 && !path.startsWith("/auth/login") && !path.startsWith("/auth/password/")) window.dispatchEvent(new Event("dx:unauthorized"));
     throw new ApiError(res.status, msg, detail);
   }
   return data as T;

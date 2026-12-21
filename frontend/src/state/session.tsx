@@ -9,7 +9,9 @@ interface SessionCtx {
   tenantId: string | null;
   tenant: TenantSummary | null;
   setTenantId: (id: string | null) => void;
-  login: (email: string, password: string) => Promise<void>;
+  /** Devolve o token do passo 2FA quando a conta o exige; caso contrário a sessão fica iniciada. */
+  login: (email: string, password: string) => Promise<string | null>;
+  loginMfa: (mfaToken: string, code: string) => Promise<void>;
   logout: () => Promise<void>;
   refresh: () => Promise<void>;
   isStaff: boolean;
@@ -75,7 +77,20 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(
     async (email: string, password: string) => {
-      const m = await api<Me>("/auth/login", { method: "POST", body: { email, password }, tenant: null });
+      const m = await api<Me | { mfa_required: true; mfa_token: string }>("/auth/login", {
+        method: "POST", body: { email, password }, tenant: null,
+      });
+      if ("mfa_required" in m) return m.mfa_token;
+      qc.clear();
+      applyMe(m);
+      return null;
+    },
+    [applyMe, qc],
+  );
+
+  const loginMfa = useCallback(
+    async (mfaToken: string, code: string) => {
+      const m = await api<Me>("/auth/login/mfa", { method: "POST", body: { mfa_token: mfaToken, code }, tenant: null });
       qc.clear();
       applyMe(m);
     },
@@ -101,13 +116,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       hasModule: (key?: string) => !key || key === "crm" || modules === null || modules.includes(key),
       setTenantId,
       login,
+      loginMfa,
       logout,
       refresh,
       isStaff: role === "super_admin" || role === "account_manager",
       isAdmin: role === "super_admin" || role === "account_manager" || role === "client_admin",
       canWrite: !!role && role !== "viewer",
     };
-  }, [me, loading, tenantId, setTenantId, login, logout, refresh]);
+  }, [me, loading, tenantId, setTenantId, login, loginMfa, logout, refresh]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

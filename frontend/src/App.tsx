@@ -4,7 +4,8 @@ import { AppShell } from "@/components/layout/AppShell";
 import { ModuleGate } from "@/components/ModuleGate";
 import { Spinner } from "@/components/ui";
 import { useSession } from "@/state/session";
-import LoginPage from "@/pages/Login";
+import LoginPage, { ForgotPasswordPage, ResetPasswordPage } from "@/pages/Login";
+import MfaRequiredPage from "@/pages/MfaRequired";
 const DashboardPage = lazy(() => import("@/pages/Dashboard"));
 const LeadsPage = lazy(() => import("@/pages/Leads"));
 const ContactsPage = lazy(() => import("@/pages/Contacts"));
@@ -17,6 +18,10 @@ const IntegrationsPage = lazy(() => import("@/pages/Integrations"));
 const ClientsPage = lazy(() => import("@/pages/admin/Clients"));
 const UsersPage = lazy(() => import("@/pages/admin/Users"));
 const AuditPage = lazy(() => import("@/pages/admin/Audit"));
+const SecurityPage = lazy(() => import("@/pages/admin/Security"));
+const PrivacyPage = lazy(() => import("@/pages/admin/Privacy"));
+const SystemPage = lazy(() => import("@/pages/admin/System"));
+const PermissionsPage = lazy(() => import("@/pages/admin/Permissions"));
 const SettingsPage = lazy(() => import("@/pages/Settings"));
 const RafaelPage = lazy(() => import("@/pages/Rafael"));
 const InboxPage = lazy(() => import("@/pages/Inbox"));
@@ -67,9 +72,12 @@ export default function App() {
   if (!me)
     return (
       <Routes>
+        <Route path="/recuperar-palavra-passe" element={<ForgotPasswordPage />} />
+        <Route path="/redefinir-palavra-passe" element={<ResetPasswordPage />} />
         <Route path="*" element={<LoginPage />} />
       </Routes>
     );
+  if (me.mfa_setup_required) return <MfaRequiredPage />;
   return (
     <AppShell>
       <Suspense fallback={<Spinner />}>
@@ -120,6 +128,10 @@ export default function App() {
         <Route path="/admin/clientes" element={<ClientsPage />} />
         <Route path="/admin/utilizadores" element={<UsersPage />} />
         <Route path="/admin/auditoria" element={<AuditPage />} />
+        <Route path="/admin/seguranca" element={<SecurityPage />} />
+        <Route path="/admin/privacidade" element={<PrivacyPage />} />
+        <Route path="/admin/sistema" element={<SystemPage />} />
+        <Route path="/admin/permissoes" element={<PermissionsPage />} />
         <Route path="/configuracoes" element={<SettingsPage />} />
         <Route path="/newsletters" element={<ModuleGate module="newsletters"><NewslettersPage /></ModuleGate>} />
         <Route path="/infinity-response" element={<ModuleGate module="infinity"><InfinityPage /></ModuleGate>} />

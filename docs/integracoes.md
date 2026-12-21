@@ -143,7 +143,7 @@ UTMs/click IDs/visitante e ajusta a altura. Alternativas: iframe simples ou link
 autorizados (`frame-ancestors`), campo isco anti-spam, limite de envios por IP e deduplicação de reenvios.
 
 > Enquanto `PUBLIC_BASE_URL` apontar para `localhost`, o tracking e os formulários só funcionam no próprio
-> computador. A publicação na Internet (HTTPS, reverse proxy) está prevista na Fase 10.
+> computador. Para publicar na Internet com HTTPS (Caddy ou Cloudflare Tunnel), siga [publicacao.md](publicacao.md).
 
 ## Conversões offline (Google Ads e Meta CAPI)
 

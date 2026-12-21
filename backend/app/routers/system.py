@@ -62,7 +62,7 @@ INTEGRATIONS = [
     {"key": "email", "name": "Email (SMTP/IMAP)", "category": "Comunicações", "phase": 6, "channel": "email",
      "description": "Leitura da caixa por IMAP (sem marcar como lida) e respostas por SMTP."},
     {"key": "webchat", "name": "Chat do website", "category": "Comunicações", "phase": 6, "channel": "webchat",
-     "description": "Widget de chat do CRM para o website (funciona localmente até à publicação na Fase 10)."},
+     "description": "Widget de chat do CRM para o website (funciona localmente até o CRM ser publicado com HTTPS; ver docs/publicacao.md)."},
     {"key": "brevo", "name": "Brevo", "category": "Email marketing", "phase": 7, "newsletter": "brevo",
      "description": "Estatísticas de campanhas, listas e envio de contactos com consentimento (chave de API)."},
     {"key": "mailchimp", "name": "Mailchimp", "category": "Email marketing", "phase": 7, "newsletter": "mailchimp",

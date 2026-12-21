@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Cópia de segurança da base de dados para ./backups (mantém os últimos 14 ficheiros).
-# Agendamento sugerido (cron diário às 02:00): 0 2 * * * /caminho/DX-CRM/scripts/backup.sh
+# Cópia de segurança manual (imediata) para ./backups (mantém as últimas 14). As cópias diárias automáticas
+# são feitas pelo serviço «backup» do docker-compose (ver docs/backups.md).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 set -a; . ./.env; set +a

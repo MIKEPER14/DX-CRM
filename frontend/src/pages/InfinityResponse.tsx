@@ -154,7 +154,7 @@ function Content() {
         </Card>
         <Card className="p-4">
           <h3 className="font-semibold">Webhook autorizado</h3>
-          <p className="mt-1 text-xs text-muted">Num workflow da Infinity Response, adicione a ação «Webhook» (POST) com este URL e o cabeçalho <code>X-DX-Webhook-Token</code>. Funciona quando o CRM estiver publicado (Fase 10).</p>
+          <p className="mt-1 text-xs text-muted">Num workflow da Infinity Response, adicione a ação «Webhook» (POST) com este URL e o cabeçalho <code>X-DX-Webhook-Token</code>. Funciona quando o CRM estiver publicado com HTTPS (ver docs/publicacao.md).</p>
           <div className="mt-2 flex items-center gap-2">
             <Input readOnly value={c.webhook_url} className="font-mono text-xs" />
             <Button size="icon" variant="outline" title="Copiar" onClick={() => copy(c.webhook_url)}><Copy className="h-4 w-4" /></Button>

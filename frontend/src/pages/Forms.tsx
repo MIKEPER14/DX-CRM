@@ -220,7 +220,7 @@ function EmbedDialog({ form, onClose }: { form: LeadForm | null; onClose: () => 
       <div className="space-y-3">
         {code("Script (recomendado — ajusta a altura e lê o tracking DX)", form.embed_code)}
         {code("Iframe simples", form.iframe_code)}
-        {code("Página direta", form.page_url, "O endereço público depende de PUBLIC_BASE_URL. Enquanto o DX-CRM corre só neste computador (localhost), o formulário só funciona aqui; a publicação na Internet está prevista na Fase 10.")}
+        {code("Página direta", form.page_url, "O endereço público depende de PUBLIC_BASE_URL. Enquanto o DX-CRM corre só neste computador (localhost), o formulário só funciona aqui; para o usar nos websites, publique o CRM com HTTPS (ver docs/publicacao.md).")}
         <div>
           <div className="mb-1 text-xs font-medium text-muted">Pré-visualização</div>
           {form.is_active ? (

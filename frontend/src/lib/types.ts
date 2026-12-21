@@ -16,6 +16,8 @@ export interface Me {
   role: Role;
   tenant_id: string | null;
   tenants: TenantSummary[];
+  mfa_enabled: boolean;
+  mfa_setup_required: boolean;
 }
 export interface Stage {
   id: string;
@@ -129,6 +131,7 @@ export interface Contact {
   first_name: string;
   last_name: string;
   full_name: string;
+  anonymized_at?: string | null;
   email: string | null;
   phone: string | null;
   whatsapp: string | null;

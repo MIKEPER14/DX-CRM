@@ -90,10 +90,29 @@ services:
       AI_INSIGHTS_INTERVAL_MINUTES: ${AI_INSIGHTS_INTERVAL_MINUTES:-1440}
       LEAD_SCORING_INTERVAL_MINUTES: ${LEAD_SCORING_INTERVAL_MINUTES:-60}
       KPI_MONITOR_INTERVAL_MINUTES: ${KPI_MONITOR_INTERVAL_MINUTES:-60}
+      # Segurança e RGPD (Fase 10). Ver docs/seguranca.md.
+      SESSION_MINUTES: ${SESSION_MINUTES:-720}
+      SESSION_IDLE_MINUTES: ${SESSION_IDLE_MINUTES:-120}
+      MFA_REQUIRED_ROLES: ${MFA_REQUIRED_ROLES:-}
+      MFA_ISSUER: ${MFA_ISSUER:-DX-CRM}
+      LOGIN_LOCKOUT_ATTEMPTS: ${LOGIN_LOCKOUT_ATTEMPTS:-8}
+      LOGIN_LOCKOUT_MINUTES: ${LOGIN_LOCKOUT_MINUTES:-15}
+      PASSWORD_RESET_MINUTES: ${PASSWORD_RESET_MINUTES:-60}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-true}
+      AUDIT_RETENTION_DAYS: ${AUDIT_RETENTION_DAYS:-0}
+      PRIVACY_RETENTION_INTERVAL_MINUTES: ${PRIVACY_RETENTION_INTERVAL_MINUTES:-1440}
+      BACKUPS_DIR: /backups
+      WEB_CONCURRENCY: ${WEB_CONCURRENCY:-2}
       # As tarefas periódicas e a fila de automações correm no serviço «worker».
       SCHEDULER_ENABLED: "false"
     volumes:
       - uploads:/data/uploads
+      - ./backups:/backups:ro  # só leitura: estado das cópias na Monitorização do sistema
     ports:
       - "127.0.0.1:8000:8000"
     extra_hosts:
@@ -114,6 +133,7 @@ services:
     environment:
       <<: *backend-env
       SCHEDULER_ENABLED: "true"
+      WEB_CONCURRENCY: "1"
     volumes:
       - uploads:/data/uploads
     extra_hosts:
@@ -126,6 +146,59 @@ services:
     depends_on: [backend]
     ports:
       - "127.0.0.1:3000:80"
+    networks: [internal]
+
+  # Cópias de segurança automáticas (Fase 10): todos os dias à hora BACKUP_HOUR, para ./backups.
+  # Cópia imediata: docker compose exec backup /usr/local/bin/backup-loop.sh now   (ver docs/backups.md)
+  backup:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "/usr/local/bin/backup-loop.sh"]
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-dxadmin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-dxcrm}
+      BACKUP_HOUR: ${BACKUP_HOUR:-2}
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-14}
+      TZ: Europe/Lisbon
+    volumes:
+      - ./infrastructure/backup/backup-loop.sh:/usr/local/bin/backup-loop.sh:ro
+      - ./backups:/backups
+      - uploads:/data/uploads:ro
+    networks: [internal]
+
+  # ---- Publicação na Internet (Fase 10). Nada disto arranca sem o perfil correspondente. Ver docs/publicacao.md.
+  # Opção A: domínio próprio com HTTPS automático. docker compose --profile proxy up -d
+  caddy:
+    image: caddy:2.10-alpine
+    profiles: ["proxy"]
+    restart: unless-stopped
+    depends_on: [frontend]
+    environment:
+      DX_DOMAIN: ${DX_DOMAIN:-}
+      DX_ACME_EMAIL: ${DX_ACME_EMAIL:-}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./infrastructure/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddydata:/data
+      - caddyconfig:/config
+    networks: [internal]
+
+  # Opção B: Cloudflare Tunnel (sem abrir portas no router). docker compose --profile tunnel up -d
+  cloudflared:
+    image: cloudflare/cloudflared:2025.11.1
+    profiles: ["tunnel"]
+    restart: unless-stopped
+    depends_on: [frontend]
+    command: ["tunnel", "--no-autoupdate", "run"]
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
     networks: [internal]
 
   # ---- Inteligência Artificial local (Fase 9). Ver docs/ia.md.
@@ -154,6 +227,8 @@ volumes:
   redisdata:
   qdrantdata:
   ollamadata:
+  caddydata:
+  caddyconfig:
 
 networks:
   internal:

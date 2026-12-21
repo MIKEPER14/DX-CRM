@@ -1,5 +1,5 @@
-# Cópia de segurança da base de dados para .\backups (mantém as últimas 14).
-# Agendar no Agendador de Tarefas do Windows para execução diária.
+# Cópia de segurança manual (imediata) para .\backups (mantém as últimas 14). As cópias diárias automáticas
+# são feitas pelo serviço «backup» do docker-compose (ver docs/backups.md).
 $ErrorActionPreference = "Stop"
 Set-Location (Split-Path -Parent $PSScriptRoot)
 $vars = @{}

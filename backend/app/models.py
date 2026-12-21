@@ -119,6 +119,44 @@ class User(Base):
     is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
     session_version: Mapped[int] = mapped_column(Integer, default=1)
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Fase 10: 2FA (TOTP, segredo cifrado), códigos de recuperação (hashes), bloqueio após tentativas falhadas.
+    totp_secret_enc: Mapped[str | None] = mapped_column(Text)
+    mfa_enabled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    recovery_codes: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
+    mfa_last_counter: Mapped[int | None] = mapped_column(Integer)  # impede reutilizar o mesmo código TOTP
+    failed_logins: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    password_changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = _created()
+
+
+class UserSession(Base):
+    """Sessão iniciada (uma por login): permite listar e terminar sessões individualmente."""
+
+    __tablename__ = "user_sessions"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    created_at: Mapped[datetime] = _created()
+    last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    ip: Mapped[str | None] = mapped_column(String(64))
+    user_agent: Mapped[str | None] = mapped_column(String(300))
+    mfa: Mapped[bool] = mapped_column(Boolean, default=False)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    revoked_reason: Mapped[str | None] = mapped_column(String(40))
+
+
+class PasswordReset(Base):
+    """Pedido de redefinição de palavra-passe (só o hash do token é guardado; uso único, expira)."""
+
+    __tablename__ = "password_resets"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    requested_ip: Mapped[str | None] = mapped_column(String(64))
+    created_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = _created()
 
 
@@ -189,6 +227,7 @@ class Contact(Base):
     consent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     first_source: Mapped[str | None] = mapped_column(String(80))
     last_source: Mapped[str | None] = mapped_column(String(80))
+    anonymized_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # RGPD (Fase 10)
     is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = _created()
     updated_at: Mapped[datetime] = mapped_column(
@@ -1653,7 +1692,37 @@ class KpiMonitor(Base):
     is_demo: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = _created()
 
+class PrivacySettings(Base):
+    """Políticas de retenção por empresa (RGPD). Tudo desligado até um administrador decidir."""
+
+    __tablename__ = "privacy_settings"
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE"), primary_key=True
+    )
+    retention: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
+    last_run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_result: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
+    updated_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
+    updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class DataErasure(Base):
+    """Registo de eliminação/anonimização de dados pessoais (sem guardar os dados apagados)."""
+
+    __tablename__ = "data_erasures"
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    tenant_id: Mapped[uuid.UUID] = _tenant_fk()
+    contact_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), index=True)
+    reason: Mapped[str] = mapped_column(String(300))
+    source: Mapped[str] = mapped_column(String(20), default="pedido")  # pedido | retencao
+    counts: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
+    requested_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = _created()
+
+
 RLS_TABLES = [
+    "privacy_settings",
+    "data_erasures",
     "ai_settings",
     "ai_conversations",
     "ai_messages",

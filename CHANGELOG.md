@@ -1,5 +1,32 @@
 # Changelog
 
+## [1.0.0] — 21/12/2026
+### Adicionado (Fase 10)
+- **Autenticação de dois fatores (TOTP)** com código QR, códigos de recuperação de uso único e início de sessão em
+  dois passos; obrigatória por perfil com `MFA_REQUIRED_ROLES`.
+- **Gestão de sessões**: cada login é uma sessão registada (navegador, IP, última atividade); listar e terminar
+  sessões em Configurações e em Segurança; fim por inatividade (`SESSION_IDLE_MINUTES`).
+- **Bloqueio de conta** após tentativas falhadas e **recuperação de palavra-passe** (email via SMTP ou ligação
+  gerada pelo administrador).
+- Páginas **Segurança**, **Permissões**, **Privacidade e RGPD** e **Monitorização do sistema**; «Auditoria e
+  Segurança» passa a «Auditoria».
+- **RGPD**: exportação e eliminação (anonimização) dos dados pessoais de um contacto; políticas de retenção por
+  empresa com simulação; registo de eliminações; retenção da auditoria.
+- **Cópias de segurança automáticas** (serviço `backup`) e `scripts/restore.ps1`; reposição de documentos.
+- **Publicação opcional com HTTPS**: Caddy (`--profile proxy`) ou Cloudflare Tunnel (`--profile tunnel`).
+- Guias `docs/seguranca.md`, `docs/backups.md` e `docs/publicacao.md`.
+
+### Alterado
+- Content-Security-Policy, Permissions-Policy, HSTS (com HTTPS), `Cache-Control: no-store` na API, gzip e IP real
+  apenas a partir dos proxies internos. O tema escuro passa a ser aplicado por `theme.js` (sem scripts inline).
+- A API corre com `WEB_CONCURRENCY` processos (2 por omissão).
+
+### Notas
+- Migração `0011`. Depois de atualizar, **todas as pessoas têm de voltar a iniciar sessão** (as sessões antigas não
+  estavam registadas).
+- A role da aplicação passa a poder ler `alembic_version` (só leitura, para a monitorização).
+- Novas variáveis em `.env.example` (secção Fase 10). Nova dependência: `segno` (código QR, sem rede).
+
 ## [0.9.0] — 20/12/2026
 ### Adicionado (Fase 9)
 - **Assistente de IA** (Inteligência Artificial › Assistente de IA): perguntas em linguagem natural sobre a empresa
